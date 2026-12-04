@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Realm of Emberfall — Multiplayer Browser RPG</title>
+
+<!-- Inline SVG Favicon (prevents /favicon.ico 404 errors on static hosts) -->
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0f19'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='38'%3E%E2%9A%94%EF%B8%8F%3C/text%3E%3C/svg%3E" />
+
+<!-- Tailwind CSS for responsive HUD, modals, and layout -->
+<script src="https://cdn.tailwindcss.com"></script>
+
+<!-- Fonts: Cinzel for Fantasy RPG headings, Inter for crisp HUD legibility -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+<!-- PeerJS for zero-backend WebRTC P2P multiplayer (works directly on Netlify Drop) -->
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+
+<!-- Tone.js for procedural retro-fantasy sound effects -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+<style>
+:root {
+--rpg-gold: #f59e0b;
+--rpg-gold-glow: rgba(245, 158, 11, 0.35);
+--rpg-bg: #0b0f19;
+--rpg-panel: rgba(15, 23, 42, 0.92);
+}
+
+* {
+box-sizing: border-box;
+-webkit-tap-highlight-color: transparent;
+user-select: none;
+-webkit-user-select: none;
+}
+
+input, textarea {
+user-select: text;
+-webkit-user-select: text;
+}
+
+html, body {
+margin: 0;
+padding: 0;
+width: 100%;
+height: 100vh;
+height: 100dvh;
+overflow: hidden;
+background-color: var(--rpg-bg);
+color: #f8fafc;
+font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+.font-rpg {
+font-family: 'Cinzel', Georgia, serif;
+}
+
+#gameCanvas {
+display: block;
+width: 100%;
+height: 100%;
+background: #131b26;
+cursor: crosshair;
+touch-action: none;
+}
+
+.rpg-btn {
+position: relative;
+transition: transform 0.12s ease, box-shadow 0.15s ease, filter 0.15s ease;
+box-shadow: 0 4px 0 rgba(0, 0, 0, 0.45), 0 6px 14px rgba(0, 0, 0, 0.4);
+cursor: pointer;
+}
+.rpg-btn:hover:not(:disabled) {
+filter: brightness(1.1);
+transform: translateY(-1px);
+}
+.rpg-btn:active:not(:disabled) {
+transform: translateY(2px);
+box-shadow: 0 1px 0 rgba(0, 0, 0, 0.5);
+}
+.rpg-btn:disabled {
+opacity: 0.45;
+cursor: not-allowed;
+}
+
+.rpg-panel {
+background: var(--rpg-panel);
+backdrop-filter: blur(10px);
+-webkit-backdrop-filter: blur(10px);
+border: 1px solid rgba(245, 158, 11, 0.28);
+box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+@keyframes slideDownFade {
+0% { opacity: 0; transform: translate(-50%, -12px); }
+15% { opacity: 1; transform: translate(-50%, 0); }
+85% { opacity: 1; transform: translate(-50%, 0); }
+100% { opacity: 0; transform: translate(-50%, -10px); }
+}
+.toast-anim {
+animation: slideDownFade 3.2s ease forwards;
+}
+
+.rpg-scroll::-webkit-scrollbar {
+width: 6px;
+}
+.rpg-scroll::-webkit-scrollbar-track {
+background: rgba(15, 23, 42, 0.5);
+}
+.rpg-scroll::-webkit-scrollbar-thumb {
+background: rgba(245, 158, 11, 0.35);
+border-radius: 9999px;
+}
+
+/* Show touch joystick on small screens OR any coarse-pointer touch device (landscape phones/tablets) */
+#joystickZone {
+touch-action: none;
+display: none;
+}
+@media (max-width: 767px), (pointer: coarse) {
+#joystickZone {
+display: flex;
+}
+}
+</style>
+</head>
+<body class="flex flex-col w-screen overflow-hidden bg-slate-950" style="height: 100dvh;">
+
+<!-- ==================== TOP HUD BAR ==================== -->
+<header class="w-full shrink-0 bg-slate-900/95 border-b border-amber-500/25 px-2 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 z-20">
+<!-- Left: Player Stats & Bars -->
+<div class="flex items-center gap-2 sm:gap-3 min-w-0">
+<div id="hudClassBadge" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-700 flex items-center justify-center text-lg sm:text-xl shadow-md border border-amber-300/40 shrink-0">
+⚔️
+</div>
+<div class="flex flex-col min-w-[130px] sm:min-w-[180px]">
+<div class="flex items-center gap-1.5 text-xs sm:text-sm font-semibold leading-tight">
+<span id="hudName" class="truncate max-w-[95px] sm:max-w-[14
