@@ -1,1651 +1,2262 @@
+
+luisgamercool23
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>AeroCube 3D: P2P Multiplayer Arena</title>
-    <!-- Tailwind CSS for responsive, sleek HUD and Lobby UI -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Three.js for 3D Rendering -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <!-- PeerJS for serverless WebRTC P2P connections across iPad, Mobile & Desktop -->
-    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
-    <!-- Google Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800;900&family=JetBrains+Mono:wght@600;800&display=swap" rel="stylesheet">
-    <style>
-        * {
-            box-sizing: border-box;
-            user-select: none;
-            -webkit-user-select: none;
-            -webkit-touch-callout: none;
-        }
-        html, body {
-            margin: 0;
-            padding: 0;
-            width: 100%;
-            height: 100%;
-            overflow: hidden;
-            background-color: #0b0f19;
-            font-family: 'Outfit', sans-serif;
-            touch-action: none;
-        }
-        canvas {
-            display: block;
-            width: 100%;
-            height: 100%;
-            position: fixed;
-            inset: 0;
-            z-index: 1;
-        }
-        .mono {
-            font-family: 'JetBrains Mono', monospace;
-        }
-        /* Glassmorphism Panels */
-        .glass-panel {
-            background: rgba(15, 23, 42, 0.78);
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.65);
-        }
-        .glass-pill {
-            background: rgba(15, 23, 42, 0.72);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            border: 1px solid rgba(255, 255, 255, 0.14);
-        }
-        /* Virtual Joystick Styling */
-        #joystick-zone {
-            position: fixed;
-            bottom: 24px;
-            left: 24px;
-            width: 140px;
-            height: 140px;
-            border-radius: 9999px;
-            background: radial-gradient(circle, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.02) 70%);
-            border: 2px solid rgba(255, 255, 255, 0.18);
-            z-index: 30;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            box-shadow: inset 0 0 20px rgba(0,0,0,0.3);
-        }
-        #joystick-knob {
-            width: 58px;
-            height: 58px;
-            border-radius: 9999px;
-            background: linear-gradient(135deg, #38bdf8, #818cf8);
-            box-shadow: 0 8px 20px rgba(56, 189, 248, 0.5), inset 0 2px 4px rgba(255,255,255,0.6);
-            transform: translate3d(0px, 0px, 0px);
-            transition: transform 0.05s linear;
-            pointer-events: none;
-        }
-        /* Action Buttons for Touch */
-        .action-btn {
-            border-radius: 9999px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            font-weight: 800;
-            letter-spacing: 0.05em;
-            transition: transform 0.08s ease, box-shadow 0.08s ease;
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45), inset 0 2px 4px rgba(255, 255, 255, 0.45);
-        }
-        .action-btn:active, .action-btn.pressed {
-            transform: scale(0.92);
-        }
-        /* Custom Scrollbar for Scoreboard */
-        ::-webkit-scrollbar {
-            width: 4px;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: rgba(255, 255, 255, 0.2);
-            border-radius: 4px;
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Realm of Emberfall — Multiplayer Browser RPG</title>
+
+  <!-- Inline SVG Favicon (prevents /favicon.ico 404 errors on static hosts) -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0f19'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='38'%3E%E2%9A%94%EF%B8%8F%3C/text%3E%3C/svg%3E" />
+
+  <!-- Tailwind CSS for responsive HUD, modals, and layout -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Fonts: Cinzel for Fantasy RPG headings, Inter for crisp HUD legibility -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- PeerJS for zero-backend WebRTC P2P multiplayer (works directly on Netlify Drop) -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+
+  <!-- Tone.js for procedural retro-fantasy sound effects -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+  <style>
+    :root {
+      --rpg-gold: #f59e0b;
+      --rpg-gold-glow: rgba(245, 158, 11, 0.35);
+      --rpg-bg: #0b0f19;
+      --rpg-panel: rgba(15, 23, 42, 0.92);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    input, textarea {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: var(--rpg-bg);
+      color: #f8fafc;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    .font-rpg {
+      font-family: 'Cinzel', Georgia, serif;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: #131b26;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    .rpg-btn {
+      position: relative;
+      transition: transform 0.12s ease, box-shadow 0.15s ease, filter 0.15s ease;
+      box-shadow: 0 4px 0 rgba(0, 0, 0, 0.45), 0 6px 14px rgba(0, 0, 0, 0.4);
+      cursor: pointer;
+    }
+    .rpg-btn:hover:not(:disabled) {
+      filter: brightness(1.1);
+      transform: translateY(-1px);
+    }
+    .rpg-btn:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.5);
+    }
+    .rpg-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .rpg-panel {
+      background: var(--rpg-panel);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(245, 158, 11, 0.28);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    @keyframes slideDownFade {
+      0% { opacity: 0; transform: translate(-50%, -12px); }
+      15% { opacity: 1; transform: translate(-50%, 0); }
+      85% { opacity: 1; transform: translate(-50%, 0); }
+      100% { opacity: 0; transform: translate(-50%, -10px); }
+    }
+    .toast-anim {
+      animation: slideDownFade 3.2s ease forwards;
+    }
+
+    .rpg-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .rpg-scroll::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.5);
+    }
+    .rpg-scroll::-webkit-scrollbar-thumb {
+      background: rgba(245, 158, 11, 0.35);
+      border-radius: 9999px;
+    }
+
+    /* Show touch joystick on small screens OR any coarse-pointer touch device (landscape phones/tablets) */
+    #joystickZone {
+      touch-action: none;
+      display: none;
+    }
+    @media (max-width: 767px), (pointer: coarse) {
+      #joystickZone {
+        display: flex;
+      }
+    }
+  </style>
 </head>
-<body class="text-slate-100">
+<body class="flex flex-col w-screen overflow-hidden bg-slate-950" style="height: 100dvh;">
 
-    <!-- 3D WebGL Canvas Container -->
-    <div id="canvas-container"></div>
-
-    <!-- Notification Toast Banner (Replaces alert()) -->
-    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-full max-w-md px-4"></div>
-
-    <!-- ==================== LOBBY / MAIN MENU OVERLAY ==================== -->
-    <div id="lobby-overlay" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm transition-opacity duration-300">
-        <div class="glass-panel rounded-3xl w-full max-w-lg p-6 sm:p-8 flex flex-col gap-6 relative overflow-hidden">
-            <!-- Decorative Glow -->
-            <div class="absolute -top-24 -right-24 w-48 h-48 bg-sky-500/20 rounded-full blur-3xl pointer-events-none"></div>
-            <div class="absolute -bottom-24 -left-24 w-48 h-48 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none"></div>
-
-            <!-- Header -->
-            <div class="text-center space-y-1.5">
-                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-300 text-xs font-bold tracking-wider uppercase">
-                    <span class="w-2 h-2 rounded-full bg-sky-400 animate-ping"></span>
-                    WebRTC P2P Instant Host
-                </div>
-                <h1 class="text-3xl sm:text-4xl font-black tracking-tight bg-gradient-to-r from-white via-sky-200 to-indigo-300 bg-clip-text text-transparent">
-                    AEROCUBE 3D
-                </h1>
-                <p class="text-slate-400 text-sm">
-                    Turn your iPad into a live 3D game server. Share your 4-character code so friends can join immediately!
-                </p>
-            </div>
-
-            <!-- Player Customization (Name & Bot Color) -->
-            <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 space-y-3">
-                <div class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-                    <div class="flex-1">
-                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Your Pilot Name</label>
-                        <input id="player-name-input" type="text" maxlength="12" placeholder="Pilot"
-                            class="w-full bg-slate-950/80 border border-slate-700 focus:border-sky-400 rounded-xl px-3.5 py-2 text-sm font-semibold text-white outline-none transition" />
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Bot Color</label>
-                        <div id="color-picker" class="flex items-center gap-2 py-1">
-                            <!-- Populated via JS -->
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Primary Actions: HOST vs JOIN -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <!-- HOST ROOM CARD -->
-                <div class="bg-gradient-to-b from-sky-500/15 to-indigo-600/10 border border-sky-400/30 rounded-2xl p-4 flex flex-col justify-between gap-3">
-                    <div>
-                        <div class="flex items-center gap-2 text-sky-300 font-extrabold text-base">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M12 5l7 7-7 7"/></svg>
-                            HOST ON THIS DEVICE
-                        </div>
-                        <p class="text-xs text-slate-300/80 mt-1 leading-relaxed">
-                            Creates a 4-character room code & runs the authoritative arena on your iPad/browser.
-                        </p>
-                    </div>
-                    <button id="btn-host" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-500 hover:from-sky-400 hover:to-indigo-400 active:scale-[0.98] text-white font-extrabold text-sm tracking-wide shadow-lg shadow-sky-500/25 transition cursor-pointer">
-                        HOST ROOM
-                    </button>
-                </div>
-
-                <!-- JOIN ROOM CARD -->
-                <div class="bg-slate-900/70 border border-slate-700/80 rounded-2xl p-4 flex flex-col justify-between gap-3">
-                    <div>
-                        <div class="flex items-center gap-2 text-emerald-300 font-extrabold text-base">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg>
-                            JOIN A HOST
-                        </div>
-                        <p class="text-xs text-slate-400 mt-1">
-                            Enter the 4-character code shown on the host's screen:
-                        </p>
-                    </div>
-                    <div class="flex gap-2">
-                        <input id="join-code-input" type="text" maxlength="4" placeholder="A7K9" autocapitalize="characters" autocomplete="off"
-                            class="mono w-24 text-center uppercase bg-slate-950 border border-slate-700 focus:border-emerald-400 rounded-xl px-2 py-2.5 text-base font-extrabold tracking-widest text-emerald-300 outline-none transition" />
-                        <button id="btn-join" class="flex-1 py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-slate-950 font-extrabold text-sm tracking-wide shadow-lg shadow-emerald-500/20 transition cursor-pointer">
-                            JOIN
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Solo / Offline Sandbox Option -->
-            <div class="pt-1 border-t border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-3">
-                <span class="text-xs text-slate-400 text-center sm:text-left">
-                    Want to practice jumping & controls right away?
-                </span>
-                <button id="btn-solo" class="w-full sm:w-auto py-2 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs tracking-wider uppercase transition cursor-pointer">
-                    Solo / Offline Test
-                </button>
-            </div>
+  <!-- ==================== TOP HUD BAR ==================== -->
+  <header class="w-full shrink-0 bg-slate-900/95 border-b border-amber-500/25 px-2 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 z-20">
+    <!-- Left: Player Stats & Bars -->
+    <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+      <div id="hudClassBadge" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-700 flex items-center justify-center text-lg sm:text-xl shadow-md border border-amber-300/40 shrink-0">
+        ⚔️
+      </div>
+      <div class="flex flex-col min-w-[130px] sm:min-w-[180px]">
+        <div class="flex items-center gap-1.5 text-xs sm:text-sm font-semibold leading-tight">
+          <span id="hudName" class="truncate max-w-[95px] sm:max-w-[140px] text-amber-200">Adventurer</span>
+          <span id="hudLevel" class="px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/30">Lv.1</span>
+          <span id="hudGold" class="text-[11px] text-yellow-400 font-medium ml-auto">🪙 0</span>
         </div>
+        <!-- HP Bar -->
+        <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden mt-1 border border-slate-700 relative">
+          <div id="hudHpBar" class="h-full bg-gradient-to-r from-red-600 to-rose-400 transition-all duration-150" style="width: 100%"></div>
+          <span id="hudHpText" class="absolute inset-0 text-[9px] font-bold flex items-center justify-center text-white drop-shadow">120 / 120</span>
+        </div>
+        <!-- MP + XP Bars -->
+        <div class="flex gap-1.5 mt-1">
+          <div class="flex-1 h-1.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+            <div id="hudMpBar" class="h-full bg-gradient-to-r from-blue-600 to-cyan-400 transition-all duration-150" style="width: 100%"></div>
+          </div>
+          <div class="flex-1 h-1.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+            <div id="hudXpBar" class="h-full bg-gradient-to-r from-purple-600 to-fuchsia-400 transition-all duration-150" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
     </div>
 
-    <!-- ==================== IN-GAME HUD OVERLAY ==================== -->
-    <div id="hud-overlay" class="hidden fixed inset-0 z-20 pointer-events-none">
-        
-        <!-- Top Bar: Room Code Badge + Network Status + Leave Button -->
-        <div class="p-3 sm:p-5 flex flex-wrap items-start justify-between gap-3">
-            
-            <!-- Left: Room Code & Share Pill -->
-            <div class="flex items-center gap-2 pointer-events-auto">
-                <div id="room-badge" class="glass-pill rounded-2xl px-3.5 py-2 flex items-center gap-3">
-                    <div>
-                        <div class="text-[10px] font-bold uppercase tracking-widest text-slate-400" id="role-label">HOSTING ROOM</div>
-                        <div class="flex items-center gap-2">
-                            <span id="hud-room-code" class="mono text-xl sm:text-2xl font-extrabold tracking-widest text-sky-400">----</span>
-                            <button id="btn-copy-code" title="Copy Room Code" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 active:scale-95 text-slate-200 transition cursor-pointer">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                            </button>
-                        </div>
-                    </div>
-                    <div class="h-8 w-[1px] bg-white/10"></div>
-                    <div class="text-xs">
-                        <div class="flex items-center gap-1.5 font-bold text-emerald-400" id="net-status-text">
-                            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" id="net-status-dot"></span>
-                            Online
-                        </div>
-                        <div class="text-slate-400 mono text-[11px]" id="net-metrics">1 Player • Host</div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Right: Live Scoreboard & Exit -->
-            <div class="flex items-start gap-2 pointer-events-auto">
-                <!-- Scoreboard Panel -->
-                <div class="glass-pill rounded-2xl px-3.5 py-2.5 min-w-[165px] sm:min-w-[200px]">
-                    <div class="flex items-center justify-between border-b border-white/10 pb-1.5 mb-1.5">
-                        <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-300">Crystals</span>
-                        <span class="text-[10px] font-bold text-amber-300">FIRST TO 15</span>
-                    </div>
-                    <div id="scoreboard-list" class="space-y-1 max-h-28 overflow-y-auto text-xs">
-                        <!-- Dynamically populated player rows -->
-                    </div>
-                </div>
-
-                <!-- Leave / Menu Button -->
-                <button id="btn-leave" class="glass-pill hover:bg-rose-500/20 border-rose-500/30 text-rose-300 rounded-2xl p-3 transition cursor-pointer" title="Leave Arena">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
-                </button>
-            </div>
-        </div>
-
-        <!-- Subtle Controls Hint (Desktop / iPad) -->
-        <div class="hidden sm:flex fixed bottom-5 left-1/2 -translate-x-1/2 glass-pill rounded-full px-4 py-1.5 text-[11px] font-semibold text-slate-300 gap-4 items-center">
-            <span><strong class="text-white">WASD / Stick</strong> Move</span>
-            <span class="text-slate-600">•</span>
-            <span><strong class="text-white">SPACE / Jump</strong> Double-Jump</span>
-            <span class="text-slate-600">•</span>
-            <span><strong class="text-white">SHIFT / Dash</strong> Boost</span>
-            <span class="text-slate-600">•</span>
-            <span><strong class="text-white">Drag Screen</strong> Orbit Camera</span>
-        </div>
-
-        <!-- ==================== TOUCH CONTROLS (iPad / Mobile + Always Accessible) ==================== -->
-        <!-- Virtual Analog Joystick (Bottom Left) -->
-        <div id="joystick-zone" class="pointer-events-auto">
-            <div id="joystick-knob"></div>
-        </div>
-
-        <!-- Action Buttons: Dash + Jump (Bottom Right) -->
-        <div class="fixed bottom-6 right-6 z-30 flex items-end gap-3.5 pointer-events-auto">
-            <button id="btn-touch-dash" class="action-btn w-16 h-16 bg-gradient-to-br from-amber-400 to-orange-500 text-slate-950 text-xs">
-                <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-                DASH
-            </button>
-            <button id="btn-touch-jump" class="action-btn w-20 h-20 bg-gradient-to-br from-sky-400 to-indigo-500 text-white text-sm">
-                <svg class="w-6 h-6 mb-0.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"/></svg>
-                JUMP
-            </button>
-        </div>
+    <!-- Center: Active Quest & Connection Status -->
+    <div class="hidden md:flex items-center gap-3 bg-slate-800/80 px-3 py-1.5 rounded-xl border border-slate-700/80">
+      <div class="flex items-center gap-1.5 text-xs">
+        <span class="text-amber-400">📜</span>
+        <span id="hudQuestText" class="text-slate-200 font-medium">Slay Forest Slimes: 0/4</span>
+      </div>
+      <div class="h-4 w-px bg-slate-700"></div>
+      <div class="flex items-center gap-1.5 text-xs">
+        <span id="connDot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span id="connLabel" class="text-slate-300 font-medium">Solo Realm</span>
+      </div>
     </div>
 
-    <script>
-    /**
-     * ============================================================================
-     * AEROCUBE 3D - AUTHORITATIVE P2P MULTIPLAYER ARENA (Three.js + PeerJS)
-     * ============================================================================
-     * Architecture:
-     * 1. Host Mode (iPad / Desktop):
-     *    - Opens a PeerJS instance with ID `jal3d-<4-CHAR-CODE>`.
-     *    - Runs the authoritative 60Hz physics simulation, platform collision,
-     *      crystal spawning/collection, and player movement.
-     *    - Broadcasts compact world snapshots at 30Hz to all connected peers.
-     * 2. Client Mode (Joining Players):
-     *    - Connects via WebRTC DataChannel to `jal3d-<4-CHAR-CODE>`.
-     *    - Streams input packets (moveX, moveZ, jump, dash, cameraYaw) to Host.
-     *    - Smoothly interpolates remote and local entity transforms from Host snapshots.
-     * 3. Solo Mode:
-     *    - Runs the exact same authoritative engine locally with zero network dependency.
-     */
+    <!-- Right: Action Buttons -->
+    <div class="flex items-center gap-1.5 sm:gap-2">
+      <button id="btnCopyInvite" class="rpg-btn hidden px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1 border border-emerald-400/40" title="Copy Multiplayer Invite Link">
+        <span>🔗</span>
+        <span class="hidden sm:inline" id="roomCodeChip">Invite</span>
+      </button>
+      <button id="btnParty" class="rpg-btn px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1 border border-slate-600" title="Online Players & Gear">
+        <span>👥</span>
+        <span id="playerCountBadge" class="text-amber-300">1</span>
+      </button>
+      <button id="btnChatToggle" class="rpg-btn px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1 border border-slate-600" title="Toggle Realm Chat">
+        <span>💬</span>
+        <span class="hidden sm:inline">Chat</span>
+      </button>
+      <button id="btnMute" class="rpg-btn px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-600" title="Toggle Sound">
+        🔊
+      </button>
+      <button id="btnLobby" class="rpg-btn px-2.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold border border-amber-400/40">
+        🌐 Realm
+      </button>
+    </div>
+  </header>
 
-    // --- CONSTANTS & CONFIGURATION ---
-    const PEER_PREFIX = 'jal3d-';
-    const ARENA_COLORS = [
-        { name: 'Cyan',    hex: '#38bdf8', int: 0x38bdf8 },
-        { name: 'Emerald', hex: '#34d399', int: 0x34d399 },
-        { name: 'Rose',    hex: '#fb7185', int: 0xfb7185 },
-        { name: 'Amber',   hex: '#fbbf24', int: 0xfbbf24 },
-        { name: 'Violet',  hex: '#a78bfa', int: 0xa78bfa },
-        { name: 'Coral',   hex: '#fb923c', int: 0xfb923c }
+  <!-- ==================== MAIN GAMEPLAY AREA ==================== -->
+  <main class="relative flex-1 w-full overflow-hidden flex items-center justify-center bg-slate-950 p-1 sm:p-2">
+    <div id="canvasWrapper" class="relative w-full h-full rounded-2xl overflow-hidden border border-amber-500/20 shadow-2xl bg-slate-900">
+      <canvas id="gameCanvas"></canvas>
+
+      <!-- Mobile Quest Pill -->
+      <div class="md:hidden absolute top-2 left-2 px-2.5 py-1 rounded-xl bg-slate-900/80 border border-amber-500/30 text-[11px] text-amber-200 flex items-center gap-1.5 pointer-events-none">
+        <span>📜</span>
+        <span id="hudQuestMobile">Slay Forest Slimes: 0/4</span>
+      </div>
+
+      <!-- Mini Zone Banner -->
+      <div id="zoneBanner" class="absolute top-2 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-slate-900/75 border border-slate-700/80 text-[11px] sm:text-xs font-rpg tracking-wider text-amber-300 pointer-events-none whitespace-nowrap">
+        Sanctuary Village
+      </div>
+
+      <!-- Collapsible Realm Chat Drawer -->
+      <div id="chatDrawer" class="hidden absolute bottom-3 left-3 w-72 sm:w-80 max-w-[calc(100%-1.5rem)] rpg-panel rounded-2xl p-2.5 flex flex-col gap-2 z-20">
+        <div class="flex items-center justify-between border-b border-slate-700/70 pb-1.5">
+          <span class="text-xs font-rpg font-bold text-amber-300 tracking-wide">Realm Chat</span>
+          <button id="btnCloseChat" class="text-slate-400 hover:text-white text-xs px-1.5 py-0.5 rounded-lg bg-slate-800">✕</button>
+        </div>
+        <div id="chatMessages" class="rpg-scroll h-32 overflow-y-auto flex flex-col gap-1 text-xs pr-1">
+          <div class="text-slate-400 italic">Welcome to Emberfall! Press Enter or type below to chat.</div>
+        </div>
+        <form id="chatForm" class="flex gap-1.5">
+          <input id="chatInput" type="text" maxlength="100" placeholder="Say something..." class="flex-1 bg-slate-800/90 border border-slate-600 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-400" />
+          <button type="submit" class="rpg-btn px-3 py-1.5 rounded-xl bg-amber-600 text-white text-xs font-semibold">Send</button>
+        </form>
+      </div>
+
+      <!-- Party & Equipment Drawer -->
+      <div id="partyDrawer" class="hidden absolute top-3 right-3 w-72 sm:w-80 max-w-[calc(100%-1.5rem)] rpg-panel rounded-2xl p-3 flex flex-col gap-2.5 z-20">
+        <div class="flex items-center justify-between border-b border-slate-700/70 pb-1.5">
+          <span class="text-xs font-rpg font-bold text-amber-300 tracking-wide">Adventurers &amp; Gear</span>
+          <button id="btnCloseParty" class="text-slate-400 hover:text-white text-xs px-1.5 py-0.5 rounded-lg bg-slate-800">✕</button>
+        </div>
+        <div class="bg-slate-800/70 rounded-xl p-2 border border-slate-700/70 text-xs grid grid-cols-3 gap-1 text-center">
+          <div><div class="text-slate-400 text-[10px]">ATK</div><div id="statAtk" class="font-bold text-rose-300">22</div></div>
+          <div><div class="text-slate-400 text-[10px]">DEF</div><div id="statDef" class="font-bold text-sky-300">6</div></div>
+          <div><div class="text-slate-400 text-[10px]">GEAR</div><div id="statGear" class="font-bold text-amber-300">Lv.1</div></div>
+        </div>
+        <div id="myUserIdBox" class="hidden bg-slate-900/90 rounded-xl p-2 border border-slate-700 text-[10px] break-all text-slate-300">
+          <span class="text-amber-400 font-semibold">Your ID:</span> <span id="myFullUserId"></span>
+        </div>
+        <div id="partyList" class="rpg-scroll max-h-44 overflow-y-auto flex flex-col gap-1.5 text-xs"></div>
+      </div>
+
+      <!-- Touch Virtual Joystick -->
+      <div id="joystickZone" class="absolute bottom-3 left-3 w-28 h-28 rounded-full bg-slate-900/45 border-2 border-amber-500/30 items-center justify-center z-10">
+        <div id="joystickKnob" class="w-11 h-11 rounded-full bg-amber-500/70 border-2 border-amber-200 shadow-lg pointer-events-none"></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ==================== BOTTOM ACTION BAR ==================== -->
+  <footer class="w-full shrink-0 bg-slate-900/95 border-t border-amber-500/25 px-3 py-2 flex items-center justify-center gap-2 sm:gap-4 z-20">
+    <button id="btnAttack" class="rpg-btn px-4 py-2 sm:px-5 sm:py-2.5 rounded-xl bg-gradient-to-b from-rose-500 to-red-700 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 border border-rose-300/40">
+      <span>⚔️</span>
+      <span>Attack</span>
+      <span class="hidden sm:inline text-[10px] opacity-80 bg-black/30 px-1.5 py-0.5 rounded">Space</span>
+    </button>
+
+    <button id="btnSkill" class="rpg-btn px-4 py-2 sm:px-5 sm:py-2.5 rounded-xl bg-gradient-to-b from-indigo-500 to-purple-700 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 border border-indigo-300/40 relative overflow-hidden">
+      <span>✨</span>
+      <span id="skillBtnLabel">Shield Bash</span>
+      <span class="hidden sm:inline text-[10px] opacity-80 bg-black/30 px-1.5 py-0.5 rounded">E</span>
+      <span id="skillCdOverlay" class="hidden absolute inset-0 bg-slate-950/75 flex items-center justify-center text-xs font-bold text-amber-300"></span>
+    </button>
+
+    <button id="btnDash" class="rpg-btn px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl bg-gradient-to-b from-sky-500 to-cyan-700 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 border border-sky-300/40 relative overflow-hidden">
+      <span>💨</span>
+      <span>Dash</span>
+      <span class="hidden sm:inline text-[10px] opacity-80 bg-black/30 px-1.5 py-0.5 rounded">Shift</span>
+      <span id="dashCdOverlay" class="hidden absolute inset-0 bg-slate-950/75 flex items-center justify-center text-xs font-bold text-cyan-200"></span>
+    </button>
+
+    <button id="btnPotion" class="rpg-btn px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl bg-gradient-to-b from-emerald-500 to-green-700 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 border border-emerald-300/40">
+      <span>🧪</span>
+      <span>Potion (<span id="potionCount">3</span>)</span>
+      <span class="hidden sm:inline text-[10px] opacity-80 bg-black/30 px-1.5 py-0.5 rounded">Q</span>
+    </button>
+  </footer>
+
+  <!-- ==================== TOAST NOTIFICATION CONTAINER ==================== -->
+  <div id="toastContainer" class="fixed top-16 left-1/2 z-50 pointer-events-none flex flex-col items-center gap-2"></div>
+
+  <!-- ==================== REALM LOBBY / CHARACTER MODAL ==================== -->
+  <div id="lobbyModal" class="fixed inset-0 z-40 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 overflow-y-auto">
+    <div class="rpg-panel w-full max-w-xl rounded-3xl p-5 sm:p-7 flex flex-col gap-4 my-auto">
+      <div class="text-center">
+        <div class="inline-block px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[11px] font-semibold tracking-wider uppercase mb-2">
+          Browser Multiplayer Action RPG
+        </div>
+        <h1 class="font-rpg text-2xl sm:text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-yellow-400 to-orange-400">
+          Realm of Emberfall
+        </h1>
+        <p class="text-xs sm:text-sm text-slate-300 mt-1">
+          Explore, slay monsters, upgrade gear, and defeat the Ember Wyrm solo or online with friends.
+        </p>
+      </div>
+
+      <!-- Invite Notice Banner (auto-shown when opened via ?room=CODE link) -->
+      <div id="inviteBanner" class="hidden text-xs text-center text-emerald-200 bg-emerald-500/15 border border-emerald-400/40 rounded-xl py-2 px-3">
+        You were invited to a Realm! Pick your hero &amp; class below, then click <strong>Join Room</strong>.
+      </div>
+
+      <!-- Hero Name -->
+      <div>
+        <label class="block text-xs font-semibold text-amber-200 mb-1">Hero Name</label>
+        <input id="inputHeroName" type="text" maxlength="16" value="Aria" placeholder="Enter your hero name..." class="w-full bg-slate-900/90 border border-slate-600 focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none" />
+      </div>
+
+      <!-- Class Selection -->
+      <div>
+        <label class="block text-xs font-semibold text-amber-200 mb-1.5">Choose Your Class</label>
+        <div id="classGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <button type="button" data-class="knight" class="class-card p-2.5 rounded-2xl bg-slate-800/90 border-2 border-amber-400 text-left flex flex-col gap-1 transition">
+            <div class="text-xl">🛡️</div>
+            <div class="font-rpg font-bold text-xs text-amber-200">Knight</div>
+            <div class="text-[10px] text-slate-400 leading-snug">High HP, Sword Cleave &amp; Shield Bash</div>
+          </button>
+          <button type="button" data-class="mage" class="class-card p-2.5 rounded-2xl bg-slate-800/70 border border-slate-700 hover:border-slate-500 text-left flex flex-col gap-1 transition">
+            <div class="text-xl">🔮</div>
+            <div class="font-rpg font-bold text-xs text-sky-200">Mage</div>
+            <div class="text-[10px] text-slate-400 leading-snug">Arcane Bolts &amp; AoE Fireball</div>
+          </button>
+          <button type="button" data-class="ranger" class="class-card p-2.5 rounded-2xl bg-slate-800/70 border border-slate-700 hover:border-slate-500 text-left flex flex-col gap-1 transition">
+            <div class="text-xl">🏹</div>
+            <div class="font-rpg font-bold text-xs text-emerald-200">Ranger</div>
+            <div class="text-[10px] text-slate-400 leading-snug">Fast Speed, Arrows &amp; Multi-Shot</div>
+          </button>
+          <button type="button" data-class="cleric" class="class-card p-2.5 rounded-2xl bg-slate-800/70 border border-slate-700 hover:border-slate-500 text-left flex flex-col gap-1 transition">
+            <div class="text-xl">✨</div>
+            <div class="font-rpg font-bold text-xs text-yellow-200">Cleric</div>
+            <div class="text-[10px] text-slate-400 leading-snug">Holy Smite &amp; Party Heal Aura</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Multiplayer Connection Options -->
+      <div class="bg-slate-900/75 rounded-2xl p-3.5 border border-slate-700/80 flex flex-col gap-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-amber-200">Multiplayer Mode (Netlify Drop Ready)</span>
+          <span class="text-[10px] text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/30">No Server Needed</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button id="btnHostOnline" class="rpg-btn py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 text-white text-xs font-bold flex items-center justify-center gap-1.5 border border-amber-300/40">
+            <span>👑</span>
+            <span>Host Online Realm</span>
+          </button>
+
+          <button id="btnPlaySolo" class="rpg-btn py-2.5 px-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold flex items-center justify-center gap-1.5 border border-slate-500">
+            <span>🗡️</span>
+            <span>Play Solo Realm</span>
+          </button>
+        </div>
+
+        <!-- Join Friend's Room -->
+        <div class="flex gap-2 mt-1">
+          <input id="inputRoomCode" type="text" maxlength="16" placeholder="Friend's Room Code (e.g. X7K2P)" class="flex-1 bg-slate-800 border border-slate-600 focus:border-emerald-400 rounded-xl px-3 py-2 text-xs text-white uppercase tracking-wider focus:outline-none" />
+          <button id="btnJoinOnline" class="rpg-btn px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-xs font-bold border border-emerald-300/40">
+            Join Room
+          </button>
+        </div>
+
+        <!-- Optional Cloud Realm (only shown if environment injects __firebase_config) -->
+        <button id="btnJoinCloud" class="hidden rpg-btn w-full py-2 px-3 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-xs font-bold flex items-center justify-center gap-1.5 border border-indigo-300/40">
+          <span>☁️</span>
+          <span>Enter Global Cloud Realm</span>
+        </button>
+
+        <!-- Resume active session without resetting -->
+        <button id="btnResumeGame" class="hidden rpg-btn w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-600">
+          Return to Current Realm
+        </button>
+
+        <div id="lobbyStatus" class="hidden text-xs text-center text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-xl py-1.5 px-2"></div>
+      </div>
+
+      <!-- Controls Quick Guide -->
+      <div class="text-[11px] text-slate-400 text-center leading-relaxed">
+        <strong class="text-slate-200">Desktop:</strong> WASD/Arrows Move • Mouse/Space Attack • E Skill • Shift Dash • Q Potion<br/>
+        <strong class="text-slate-200">Mobile:</strong> Virtual Joystick + Bottom Action Buttons
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== JAVASCRIPT: GAME ENGINE, MULTIPLAYER & AUDIO ==================== -->
+  <script type="module">
+    /* ============================================================================
+       1. CONSTANTS, CLASSES & WORLD DEFINITIONS
+       ============================================================================ */
+    const WORLD_WIDTH = 2400;
+    const WORLD_HEIGHT = 1800;
+    const PEER_PREFIX = "emberfall-realm-";
+
+    const PEER_CONFIG = {
+      config: {
+        iceServers: [
+          { urls: "stun:stun.l.google.com:19302" },
+          { urls: "stun:stun1.l.google.com:19302" }
+        ]
+      }
+    };
+
+    const CLASSES = {
+      knight: {
+        name: "Knight", icon: "🛡️", color: "#f59e0b",
+        maxHp: 150, maxMp: 60, speed: 205, atk: 22, def: 6,
+        range: 72, skillName: "Shield Bash", skillCost: 20, skillCd: 4.5,
+        attackType: "melee"
+      },
+      mage: {
+        name: "Mage", icon: "🔮", color: "#38bdf8",
+        maxHp: 95, maxMp: 130, speed: 195, atk: 24, def: 2,
+        range: 340, skillName: "Fireball", skillCost: 30, skillCd: 4.0,
+        attackType: "bolt"
+      },
+      ranger: {
+        name: "Ranger", icon: "🏹", color: "#34d399",
+        maxHp: 115, maxMp: 85, speed: 235, atk: 20, def: 3,
+        range: 390, skillName: "Multi-Shot", skillCost: 22, skillCd: 3.5,
+        attackType: "arrow"
+      },
+      cleric: {
+        name: "Cleric", icon: "✨", color: "#facc15",
+        maxHp: 125, maxMp: 120, speed: 200, atk: 18, def: 4,
+        range: 270, skillName: "Heal Aura", skillCost: 32, skillCd: 6.0,
+        attackType: "holy"
+      }
+    };
+
+    const ENEMY_TEMPLATES = {
+      slime: { name: "Forest Slime", emoji: "🟢", color: "#22c55e", radius: 18, hp: 55, atk: 8, speed: 75, xp: 22, gold: 8 },
+      goblin: { name: "Goblin Scout", emoji: "👺", color: "#84cc16", radius: 20, hp: 85, atk: 13, speed: 112, xp: 35, gold: 14 },
+      skeleton: { name: "Skeleton Knight", emoji: "💀", color: "#cbd5e1", radius: 22, hp: 145, atk: 20, speed: 105, xp: 60, gold: 26 },
+      darkmage: { name: "Cultist Mage", emoji: "🧙", color: "#a855f7", radius: 21, hp: 120, atk: 24, speed: 92, xp: 70, gold: 32, ranged: true },
+      boss: { name: "Ignis, Ember Wyrm", emoji: "🐉", color: "#ef4444", radius: 42, hp: 900, atk: 34, speed: 96, xp: 350, gold: 200, isBoss: true }
+    };
+
+    const QUESTS = [
+      { id: 0, title: "Slay Forest Slimes", targetType: "slime", required: 4, rewardXp: 80, rewardGold: 40 },
+      { id: 1, title: "Defeat Goblin Scouts", targetType: "goblin", required: 5, rewardXp: 140, rewardGold: 75 },
+      { id: 2, title: "Purge Skeleton Knights", targetType: "skeleton", required: 5, rewardXp: 240, rewardGold: 130 },
+      { id: 3, title: "Slay Ignis the Ember Wyrm", targetType: "boss", required: 1, rewardXp: 600, rewardGold: 400 }
     ];
 
-    const PHYSICS = {
-        GRAVITY: -28.0,
-        MOVE_SPEED: 11.5,
-        JUMP_FORCE: 13.5,
-        DASH_FORCE: 22.0,
-        DASH_COOLDOWN: 1.4,
-        PLAYER_HALF_SIZE: 0.75,
-        CRYSTAL_COUNT: 8,
-        WIN_SCORE: 15
+    /* ============================================================================
+       2. SOUND ENGINE (TONE.JS PROCEDURAL SYNTH)
+       ============================================================================ */
+    const soundEngine = {
+      muted: false,
+      initialized: false,
+      synth: null,
+      poly: null,
+      init() {
+        if (this.initialized || typeof Tone === "undefined") return;
+        try {
+          if (Tone.context && Tone.context.state !== "running") {
+            Promise.resolve(Tone.start()).catch(() => {});
+          }
+          this.synth = new Tone.Synth({
+            oscillator: { type: "triangle" },
+            envelope: { attack: 0.01, decay: 0.12, sustain: 0.05, release: 0.15 }
+          }).toDestination();
+          this.poly = new Tone.PolySynth(Tone.Synth, {
+            oscillator: { type: "sine" },
+            envelope: { attack: 0.02, decay: 0.18, sustain: 0.1, release: 0.25 }
+          }).toDestination();
+          this.synth.volume.value = -12;
+          this.poly.volume.value = -14;
+          this.initialized = true;
+        } catch (err) {
+          console.warn("Audio init deferred:", err);
+        }
+      },
+      play(type) {
+        if (this.muted || !this.initialized) return;
+        try {
+          const now = Tone.now();
+          if (type === "attack") this.synth.triggerAttackRelease("C4", "32n", now);
+          else if (type === "hit") this.synth.triggerAttackRelease("G2", "32n", now);
+          else if (type === "skill") this.poly.triggerAttackRelease(["E4", "B4"], "16n", now);
+          else if (type === "heal") this.poly.triggerAttackRelease(["C5", "E5", "G5"], "8n", now);
+          else if (type === "loot") this.synth.triggerAttackRelease("A5", "16n", now);
+          else if (type === "levelup") {
+            this.poly.triggerAttackRelease(["C5", "E5", "G5"], "8n", now);
+            this.poly.triggerAttackRelease(["C6", "E6"], "4n", now + 0.14);
+          }
+        } catch (_) {}
+      }
     };
 
-    // --- GLOBAL APPLICATION STATE ---
-    const app = {
-        mode: 'LOBBY', // 'LOBBY' | 'HOST' | 'CLIENT' | 'SOLO'
-        roomCode: '',
-        localId: 'local',
-        localName: 'Pilot',
-        selectedColor: ARENA_COLORS[0].hex,
-        
-        // PeerJS Networking
-        peer: null,
-        hostConn: null,           // Used when mode === 'CLIENT'
-        clientConns: new Map(),   // Used when mode === 'HOST' (peerId -> DataConnection)
-        lastSnapshotTime: 0,
-        lastPingTime: 0,
-        pingMs: 0,
+    /* ============================================================================
+       3. GAME STATE & WORLD OBJECTS
+       ============================================================================ */
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
 
-        // Authoritative World State (Maintained by Host/Solo, synced to Clients)
-        players: {},              // id -> PlayerState
-        crystals: [],             // Array of { id, x, y, z, active }
-        winnerBannerTimer: 0,
-        lastWinnerName: '',
+    const state = {
+      mode: "solo", // 'solo' | 'p2p-host' | 'p2p-guest' | 'cloud'
+      roomCode: "",
+      started: false,
+      selectedClass: "knight",
+      camera: { x: 0, y: 0 },
+      keys: {},
+      mouse: { x: 0, y: 0, worldX: 1200, worldY: 900, down: false },
+      joystick: { active: false, dx: 0, dy: 0 },
 
-        // Local Input State
-        input: {
-            moveX: 0,
-            moveZ: 0,
-            jumpPressed: false,
-            dashPressed: false,
-            cameraYaw: 0
-        },
+      player: {
+        id: "local-" + Math.random().toString(36).slice(2, 😎,
+        name: "Aria",
+        cls: "knight",
+        x: 1200,
+        y: 920,
+        vx: 0,
+        vy: 0,
+        angle: 0,
+        hp: 150,
+        maxHp: 150,
+        mp: 60,
+        maxMp: 60,
+        level: 1,
+        xp: 0,
+        nextXp: 100,
+        gold: 0,
+        potions: 3,
+        gearLevel: 1,
+        atkBonus: 0,
+        defBonus: 0,
+        attackCd: 0,
+        skillCd: 0,
+        dashCd: 0,
+        dashTimer: 0,
+        invulnTimer: 0,
+        questIdx: 0,
+        questProgress: 0,
+        chatBubble: "",
+        chatTimer: 0,
+        swingTimer: 0
+      },
 
-        // Three.js Scene Objects
-        scene: null,
-        camera: null,
-        renderer: null,
-        clock: null,
-        platforms: [],            // Static AABB colliders { minX, maxX, minY, maxY, minZ, maxZ, mesh }
-        playerMeshes: new Map(),  // id -> { group, body, visor, shadow, labelSprite, targetPos, targetYaw }
-        crystalMeshes: new Map(), // id -> { group, core, ring }
-        particles: [],
-
-        // Camera Orbit State
-        camYaw: 0,
-        camPitch: 0.48,
-        camDist: 16
+      remotePlayers: new Map(),
+      monsters: [],
+      projectiles: [],
+      lootDrops: [],
+      floatingTexts: [],
+      particles: [],
+      trees: [],
+      ruins: [],
+      lastTime: 0,
+      syncTimer: 0
     };
 
-    // --- DOM ELEMENT REFERENCES ---
-    const dom = {
-        lobbyOverlay: document.getElementById('lobby-overlay'),
-        hudOverlay: document.getElementById('hud-overlay'),
-        nameInput: document.getElementById('player-name-input'),
-        colorPicker: document.getElementById('color-picker'),
-        btnHost: document.getElementById('btn-host'),
-        joinCodeInput: document.getElementById('join-code-input'),
-        btnJoin: document.getElementById('btn-join'),
-        btnSolo: document.getElementById('btn-solo'),
-        roleLabel: document.getElementById('role-label'),
-        hudRoomCode: document.getElementById('hud-room-code'),
-        btnCopyCode: document.getElementById('btn-copy-code'),
-        netStatusText: document.getElementById('net-status-text'),
-        netStatusDot: document.getElementById('net-status-dot'),
-        netMetrics: document.getElementById('net-metrics'),
-        scoreboardList: document.getElementById('scoreboard-list'),
-        btnLeave: document.getElementById('btn-leave'),
-        joystickZone: document.getElementById('joystick-zone'),
-        joystickKnob: document.getElementById('joystick-knob'),
-        btnTouchJump: document.getElementById('btn-touch-jump'),
-        btnTouchDash: document.getElementById('btn-touch-dash'),
-        toastContainer: document.getElementById('toast-container')
+    const net = {
+      peer: null,
+      connections: new Map(),
+      hostConn: null,
+      fb: {
+        available: false,
+        api: null,
+        app: null,
+        auth: null,
+        db: null,
+        user: null,
+        appId: typeof __app_id !== "undefined" ? __app_id : "emberfall-default",
+        unsubPlayers: null,
+        unsubChat: null
+      }
     };
 
-    // ============================================================================
-    // 1. UI HELPERS & TOAST NOTIFICATIONS (No alert() used!)
-    // ============================================================================
-    function showToast(message, type = 'info') {
-        const toast = document.createElement('div');
-        const colors = {
-            info: 'bg-slate-900/90 border-sky-400/50 text-sky-100',
-            success: 'bg-emerald-950/90 border-emerald-400/50 text-emerald-100',
-            error: 'bg-rose-950/90 border-rose-400/50 text-rose-100',
-            gold: 'bg-amber-950/90 border-amber-400/60 text-amber-100'
+    /* ============================================================================
+       4. UI & CROSS-BROWSER CANVAS HELPERS
+       ============================================================================ */
+    function drawRoundRect(context, x, y, w, h, r) {
+      const radius = Math.min(r, w / 2, h / 2);
+      context.beginPath();
+      context.moveTo(x + radius, y);
+      context.lineTo(x + w - radius, y);
+      context.quadraticCurveTo(x + w, y, x + w, y + radius);
+      context.lineTo(x + w, y + h - radius);
+      context.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+      context.lineTo(x + radius, y + h);
+      context.quadraticCurveTo(x, y + h, x, y + h - radius);
+      context.lineTo(x, y + radius);
+      context.quadraticCurveTo(x, y, x + radius, y);
+      context.closePath();
+    }
+
+    function showToast(msg, colorClass = "bg-slate-800 border-amber-400/50 text-amber-200") {
+      const container = document.getElementById("toastContainer");
+      const el = document.createElement("div");
+      el.className = toast-anim px-4 py-2 rounded-2xl border shadow-xl text-xs sm:text-sm font-semibold ${colorClass};
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 3300);
+    }
+
+    async function copyTextToClipboard(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        try {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } catch (_) {}
+      }
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      let ok = false;
+      try {
+        ok = document.execCommand("copy");
+      } catch (_) {
+        ok = false;
+      }
+      document.body.removeChild(ta);
+      return ok;
+    }
+
+    function appendChatMessage(sender, text, isSystem = false) {
+      const box = document.getElementById("chatMessages");
+      const row = document.createElement("div");
+      if (isSystem) {
+        row.className = "text-amber-300/90 italic";
+        row.textContent = • ${text};
+      } else {
+        row.className = "text-slate-200 break-words";
+        const nameSpan = document.createElement("span");
+        nameSpan.className = "font-bold text-amber-300 mr-1";
+        nameSpan.textContent = sender + ":";
+        row.appendChild(nameSpan);
+        row.appendChild(document.createTextNode(text));
+      }
+      box.appendChild(row);
+      box.scrollTop = box.scrollHeight;
+      while (box.children.length > 50) box.removeChild(box.firstChild);
+    }
+
+    function spawnFloatingText(x, y, text, color = "#ffffff", size = 14) {
+      state.floatingTexts.push({ x, y, text, color, size, life: 1.0, vy: -34 });
+    }
+
+    function spawnParticles(x, y, color, count = 8, speed = 90) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = (0.3 + Math.random() * 0.7) * speed;
+        state.particles.push({
+          x, y,
+          vx: Math.cos(a) * sp,
+          vy: Math.sin(a) * sp,
+          radius: 2 + Math.random() * 3,
+          color,
+          life: 0.4 + Math.random() * 0.35
+        });
+      }
+    }
+
+    /* ============================================================================
+       5. PROCEDURAL WORLD GENERATION (DETERMINISTIC FOR ALL PLAYERS)
+       ============================================================================ */
+    function initWorldEnvironment() {
+      state.trees = [];
+      state.ruins = [];
+      let seed = 4219;
+      const rand = () => {
+        seed = (seed * 16807) % 2147483647;
+        return (seed - 1) / 2147483646;
+      };
+
+      for (let i = 0; i < 85; i++) {
+        const tx = 80 + rand() * (WORLD_WIDTH - 160);
+        const ty = 80 + rand() * (WORLD_HEIGHT - 160);
+        if (Math.hypot(tx - 1200, ty - 900) < 280) continue;
+        if (Math.hypot(tx - 1200, ty - 280) < 220) continue;
+        state.trees.push({ x: tx, y: ty, r: 22 + rand() * 14, tone: rand() > 0.5 ? "#14532d" : "#166534" });
+      }
+
+      for (let i = 0; i < 16; i++) {
+        const rx = 1650 + rand() * 600;
+        const ry = 450 + rand() * 1000;
+        state.ruins.push({ x: rx, y: ry, w: 34 + rand() * 22, h: 34 + rand() * 22 });
+      }
+    }
+
+    function createMonster(id, type, x, y) {
+      const tpl = ENEMY_TEMPLATES[type];
+      return {
+        id,
+        type,
+        name: tpl.name,
+        emoji: tpl.emoji,
+        color: tpl.color,
+        radius: tpl.radius,
+        x, y,
+        homeX: x, homeY: y,
+        hp: tpl.hp,
+        maxHp: tpl.hp,
+        atk: tpl.atk,
+        speed: tpl.speed,
+        xp: tpl.xp,
+        gold: tpl.gold,
+        isBoss: !!tpl.isBoss,
+        ranged: !!tpl.ranged,
+        atkCd: 0,
+        respawnTimer: 0,
+        alive: true
+      };
+    }
+
+    function populateMonsters() {
+      state.monsters = [];
+      let idx = 0;
+      const add = (type, x, y) => {
+        state.monsters.push(createMonster(m-${idx++}, type, x, y));
+      };
+
+      [[420, 620], [580, 820], [380, 1050], [640, 1240], [760, 560], [500, 1420]]
+        .forEach(([x, y]) => add("slime", x, y));
+
+      [[320, 420], [680, 960], [480, 740], [820, 1360], [340, 1280], [790, 420]]
+        .forEach(([x, y]) => add("goblin", x, y));
+
+      [[1720, 620], [1890, 880], [1760, 1180], [2060, 740], [2080, 1080], [1840, 1420]]
+        .forEach(([x, y]) => add("skeleton", x, y));
+
+      [[1960, 540], [2140, 920], [1940, 1280]]
+        .forEach(([x, y]) => add("darkmage", x, y));
+
+      add("boss", 1200, 270);
+    }
+
+    /* ============================================================================
+       6. PLAYER INITIALIZATION, COMBAT & PROGRESSION
+       ============================================================================ */
+    function initPlayerCharacter() {
+      const nameInput = document.getElementById("inputHeroName").value.trim() || "Adventurer";
+      const clsKey = state.selectedClass;
+      const cls = CLASSES[clsKey];
+      const p = state.player;
+      p.name = nameInput.slice(0, 16);
+      p.cls = clsKey;
+      p.x = 1200 + (Math.random() - 0.5) * 90;
+      p.y = 920 + (Math.random() - 0.5) * 70;
+      p.vx = 0;
+      p.vy = 0;
+      p.angle = 0;
+      p.level = 1;
+      p.xp = 0;
+      p.nextXp = 100;
+      p.gold = 0;
+      p.potions = 3;
+      p.gearLevel = 1;
+      p.atkBonus = 0;
+      p.defBonus = 0;
+      p.maxHp = cls.maxHp;
+      p.hp = cls.maxHp;
+      p.maxMp = cls.maxMp;
+      p.mp = cls.maxMp;
+      p.questIdx = 0;
+      p.questProgress = 0;
+      p.attackCd = 0;
+      p.skillCd = 0;
+      p.dashCd = 0;
+      document.getElementById("skillBtnLabel").textContent = cls.skillName;
+      document.getElementById("btnResumeGame").classList.remove("hidden");
+      updateHud();
+    }
+
+    function getEffectiveAtk() {
+      const base = CLASSES[state.player.cls].atk;
+      return base + (state.player.level - 1) * 4 + state.player.atkBonus;
+    }
+
+    function getEffectiveDef() {
+      const base = CLASSES[state.player.cls].def;
+      return base + Math.floor((state.player.level - 1) * 1.5) + state.player.defBonus;
+    }
+
+    function grantXpAndGold(xp, gold, monsterType = null) {
+      const p = state.player;
+      p.xp += xp;
+      p.gold += gold;
+      spawnFloatingText(p.x, p.y - 34, +${xp} XP, "#c084fc", 13);
+
+      const q = QUESTS[p.questIdx];
+      if (q && monsterType === q.targetType) {
+        p.questProgress++;
+        if (p.questProgress >= q.required) {
+          p.xp += q.rewardXp;
+          p.gold += q.rewardGold;
+          showToast(Quest Complete: ${q.title}! (+${q.rewardXp} XP, +${q.rewardGold} Gold), "bg-amber-900/95 border-amber-400 text-amber-200");
+          soundEngine.play("levelup");
+          if (p.questIdx < QUESTS.length - 1) {
+            p.questIdx++;
+            p.questProgress = 0;
+          } else {
+            p.questProgress = q.required;
+          }
+        }
+      }
+
+      while (p.xp >= p.nextXp) {
+        p.xp -= p.nextXp;
+        p.level++;
+        p.nextXp = Math.floor(p.nextXp * 1.42);
+        p.maxHp += 22;
+        p.maxMp += 12;
+        p.hp = p.maxHp;
+        p.mp = p.maxMp;
+        soundEngine.play("levelup");
+        spawnParticles(p.x, p.y, "#facc15", 22, 160);
+        spawnFloatingText(p.x, p.y - 46, LEVEL UP! Lv.${p.level}, "#fde047", 17);
+        showToast(You reached Level ${p.level}!, "bg-purple-900/95 border-purple-400 text-purple-100");
+      }
+      updateHud();
+    }
+
+    function getAimAngle() {
+      const p = state.player;
+      let nearest = null;
+      let bestDist = 420;
+      for (const m of state.monsters) {
+        if (!m.alive) continue;
+        const d = Math.hypot(m.x - p.x, m.y - p.y);
+        if (d < bestDist) {
+          bestDist = d;
+          nearest = m;
+        }
+      }
+      if (state.joystick.active && nearest) {
+        return Math.atan2(nearest.y - p.y, nearest.x - p.x);
+      }
+      return Math.atan2(state.mouse.worldY - p.y, state.mouse.worldX - p.x);
+    }
+
+    function performBasicAttack() {
+      const p = state.player;
+      if (!state.started || p.attackCd > 0) return;
+      const cls = CLASSES[p.cls];
+      p.attackCd = p.cls === "ranger" ? 0.32 : 0.42;
+      const angle = getAimAngle();
+      p.angle = angle;
+      p.swingTimer = 0.18;
+      soundEngine.play("attack");
+
+      if (cls.attackType === "melee") {
+        spawnParticles(p.x + Math.cos(angle) * 38, p.y + Math.sin(angle) * 38, "#fbbf24", 6, 70);
+        for (const m of state.monsters) {
+          if (!m.alive) continue;
+          const dx = m.x - p.x;
+          const dy = m.y - p.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist <= cls.range + m.radius) {
+            const diff = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - angle), Math.cos(Math.atan2(dy, dx) - angle)));
+            if (diff < 1.15) {
+              damageMonster(m, getEffectiveAtk());
+            }
+          }
+        }
+      } else {
+        const proj = {
+          id: "pr-" + Math.random().toString(36).slice(2, 😎,
+          ownerId: p.id,
+          isPlayer: true,
+          x: p.x + Math.cos(angle) * 20,
+          y: p.y + Math.sin(angle) * 20,
+          vx: Math.cos(angle) * 480,
+          vy: Math.sin(angle) * 480,
+          radius: 7,
+          dmg: getEffectiveAtk(),
+          color: cls.color,
+          life: 0.9,
+          aoe: 0
         };
-        toast.className = `glass-panel border px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold shadow-xl transition-all duration-300 transform translate-y-0 opacity-100 ${colors[type] || colors.info}`;
-        toast.textContent = message;
-        dom.toastContainer.appendChild(toast);
-
-        setTimeout(() => {
-            toast.style.opacity = '0';
-            toast.style.transform = 'translateY(-10px)';
-            setTimeout(() => toast.remove(), 300);
-        }, 3200);
+        state.projectiles.push(proj);
+        broadcastEvent({ type: "projectile", proj });
+      }
     }
 
-    function generateRoomCode() {
-        // Excludes easily confused characters (0, O, I, 1)
-        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-        let code = '';
-        for (let i = 0; i < 4; i++) {
-            code += chars.charAt(Math.floor(Math.random() * chars.length));
+    function performSkill() {
+      const p = state.player;
+      const cls = CLASSES[p.cls];
+      if (!state.started || p.skillCd > 0) return;
+      if (p.mp < cls.skillCost) {
+        showToast("Not enough Mana!", "bg-blue-950/90 border-blue-400 text-blue-200");
+        return;
+      }
+      p.mp -= cls.skillCost;
+      p.skillCd = cls.skillCd;
+      const angle = getAimAngle();
+      p.angle = angle;
+      soundEngine.play("skill");
+
+      if (p.cls === "knight") {
+        p.vx += Math.cos(angle) * 260;
+        p.vy += Math.sin(angle) * 260;
+        spawnParticles(p.x, p.y, "#f59e0b", 18, 170);
+        for (const m of state.monsters) {
+          if (!m.alive) continue;
+          if (Math.hypot(m.x - p.x, m.y - p.y) <= 110 + m.radius) {
+            damageMonster(m, Math.floor(getEffectiveAtk() * 1.85));
+          }
         }
-        return code;
-    }
-
-    function initLobbyUI() {
-        // Generate default random pilot name
-        const randomNum = Math.floor(10 + Math.random() * 89);
-        dom.nameInput.value = `Pilot-${randomNum}`;
-
-        // Render color swatches
-        ARENA_COLORS.forEach((c, idx) => {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = `w-7 h-7 rounded-full transition transform hover:scale-110 cursor-pointer border-2 ${idx === 0 ? 'border-white scale-110 ring-2 ring-sky-400/50' : 'border-transparent opacity-80'}`;
-            btn.style.backgroundColor = c.hex;
-            btn.title = c.name;
-            btn.addEventListener('click', () => {
-                app.selectedColor = c.hex;
-                Array.from(dom.colorPicker.children).forEach(el => {
-                    el.classList.remove('border-white', 'scale-110', 'ring-2', 'ring-sky-400/50');
-                    el.classList.add('border-transparent', 'opacity-80');
-                });
-                btn.classList.add('border-white', 'scale-110', 'ring-2', 'ring-sky-400/50');
-                btn.classList.remove('border-transparent', 'opacity-80');
-            });
-            dom.colorPicker.appendChild(btn);
-        });
-
-        // Host Button
-        dom.btnHost.addEventListener('click', () => {
-            app.localName = (dom.nameInput.value.trim() || 'Host').slice(0, 12);
-            startHostSession();
-        });
-
-        // Join Button & Enter Key
-        dom.btnJoin.addEventListener('click', () => {
-            const code = dom.joinCodeInput.value.trim().toUpperCase();
-            if (code.length !== 4) {
-                showToast('Please enter a valid 4-character Room Code.', 'error');
-                return;
-            }
-            app.localName = (dom.nameInput.value.trim() || 'Guest').slice(0, 12);
-            startClientSession(code);
-        });
-
-        dom.joinCodeInput.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') dom.btnJoin.click();
-        });
-
-        // Solo Test Button
-        dom.btnSolo.addEventListener('click', () => {
-            app.localName = (dom.nameInput.value.trim() || 'Solo').slice(0, 12);
-            startSoloSession();
-        });
-
-        // Copy Room Code using fallback-safe execCommand
-        dom.btnCopyCode.addEventListener('click', () => {
-            if (!app.roomCode || app.roomCode === 'SOLO') return;
-            const temp = document.createElement('textarea');
-            temp.value = app.roomCode;
-            document.body.appendChild(temp);
-            temp.select();
-            try {
-                document.execCommand('copy');
-                showToast(`Copied Room Code: ${app.roomCode}`, 'success');
-            } catch (err) {
-                showToast(`Room Code: ${app.roomCode}`, 'info');
-            }
-            document.body.removeChild(temp);
-        });
-
-        // Leave Arena Button
-        dom.btnLeave.addEventListener('click', () => {
-            teardownSession();
-        });
-    }
-
-    // ============================================================================
-    // 2. THREE.JS 3D WORLD & ARENA BUILDER
-    // ============================================================================
-    function initThreeJS() {
-        const container = document.getElementById('canvas-container');
-        app.clock = new THREE.Clock();
-
-        // Scene & Atmospheric Fog
-        app.scene = new THREE.Scene();
-        app.scene.background = new THREE.Color(0x0b1021);
-        app.scene.fog = new THREE.FogExp2(0x0b1021, 0.014);
-
-        // Perspective Camera
-        app.camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 200);
-        app.camera.position.set(0, 14, 18);
-
-        // WebGL Renderer with Soft Shadows
-        app.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-        app.renderer.setSize(window.innerWidth, window.innerHeight);
-        app.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-        app.renderer.shadowMap.enabled = true;
-        app.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-        container.appendChild(app.renderer.domElement);
-
-        // Lighting Setup
-        const hemiLight = new THREE.HemisphereLight(0xbae6fd, 0x1e1b4b, 0.75);
-        hemiLight.position.set(0, 40, 0);
-        app.scene.add(hemiLight);
-
-        const dirLight = new THREE.DirectionalLight(0xffffff, 1.15);
-        dirLight.position.set(18, 32, 16);
-        dirLight.castShadow = true;
-        dirLight.shadow.mapSize.width = 2048;
-        dirLight.shadow.mapSize.height = 2048;
-        dirLight.shadow.camera.near = 5;
-        dirLight.shadow.camera.far = 85;
-        const d = 26;
-        dirLight.shadow.camera.left = -d;
-        dirLight.shadow.camera.right = d;
-        dirLight.shadow.camera.top = d;
-        dirLight.shadow.camera.bottom = -d;
-        dirLight.shadow.bias = -0.0005;
-        app.scene.add(dirLight);
-
-        // Accent Rim Light
-        const rimLight = new THREE.PointLight(0x38bdf8, 1.2, 50);
-        rimLight.position.set(-15, 10, -15);
-        app.scene.add(rimLight);
-
-        buildFloatingArena();
-        setupCameraOrbitControls();
-
-        window.addEventListener('resize', () => {
-            app.camera.aspect = window.innerWidth / window.innerHeight;
-            app.camera.updateProjectionMatrix();
-            app.renderer.setSize(window.innerWidth, window.innerHeight);
-        });
-    }
-
-    function addPlatformBox(x, y, z, w, h, d, colorHex, trimHex) {
-        const geo = new THREE.BoxGeometry(w, h, d);
-        const mat = new THREE.MeshStandardMaterial({
-            color: colorHex,
-            roughness: 0.45,
-            metalness: 0.15
-        });
-        const mesh = new THREE.Mesh(geo, mat);
-        mesh.position.set(x, y, z);
-        mesh.receiveShadow = true;
-        mesh.castShadow = true;
-        app.scene.add(mesh);
-
-        // Neon edge trim on top surface
-        if (trimHex) {
-            const trimGeo = new THREE.BoxGeometry(w + 0.06, 0.12, d + 0.06);
-            const trimMat = new THREE.MeshBasicMaterial({ color: trimHex });
-            const trimMesh = new THREE.Mesh(trimGeo, trimMat);
-            trimMesh.position.set(x, y + h / 2 - 0.05, z);
-            app.scene.add(trimMesh);
-        }
-
-        // Register AABB collider
-        app.platforms.push({
-            minX: x - w / 2,
-            maxX: x + w / 2,
-            minY: y - h / 2,
-            maxY: y + h / 2,
-            minZ: z - d / 2,
-            maxZ: z + d / 2
-        });
-    }
-
-    function buildFloatingArena() {
-        // Main Central Floating Island
-        addPlatformBox(0, -1.0, 0, 28, 2.0, 28, 0x1e293b, 0x38bdf8);
-
-        // Subtle Grid Overlay on Main Arena
-        const grid = new THREE.GridHelper(28, 14, 0x38bdf8, 0x334155);
-        grid.position.y = 0.02;
-        grid.material.opacity = 0.35;
-        grid.material.transparent = true;
-        app.scene.add(grid);
-
-        // Mid-tier Stepping Platforms (North, South, East, West)
-        addPlatformBox(0, 1.2, -9.5, 7, 0.8, 5, 0x312e81, 0x818cf8);
-        addPlatformBox(0, 1.2,  9.5, 7, 0.8, 5, 0x312e81, 0x818cf8);
-        addPlatformBox(-9.5, 1.8, 0, 5, 0.8, 7, 0x1e3a8a, 0x38bdf8);
-        addPlatformBox( 9.5, 1.8, 0, 5, 0.8, 7, 0x1e3a8a, 0x38bdf8);
-
-        // High Corner Towers (Rewards Double-Jump / Dash!)
-        addPlatformBox(-10, 3.6, -10, 4.5, 0.8, 4.5, 0x064e3b, 0x34d399);
-        addPlatformBox( 10, 3.6, -10, 4.5, 0.8, 4.5, 0x064e3b, 0x34d399);
-        addPlatformBox(-10, 3.6,  10, 4.5, 0.8, 4.5, 0x064e3b, 0x34d399);
-        addPlatformBox( 10, 3.6,  10, 4.5, 0.8, 4.5, 0x064e3b, 0x34d399);
-
-        // Central Crown Pedestal
-        addPlatformBox(0, 2.4, 0, 4.2, 0.7, 4.2, 0x4c1d95, 0xfbbf24);
-
-        // Decorative Floating Outer Islands & Starfield Particles
-        const starGeo = new THREE.BufferGeometry();
-        const starCount = 350;
-        const starPos = new Float32Array(starCount * 3);
-        for (let i = 0; i < starCount * 3; i += 3) {
-            starPos[i] = (Math.random() - 0.5) * 140;
-            starPos[i + 1] = (Math.random() - 0.3) * 80;
-            starPos[i + 2] = (Math.random() - 0.5) * 140;
-        }
-        starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-        const starMat = new THREE.PointsMaterial({ color: 0x94a3b8, size: 0.35 });
-        app.scene.add(new THREE.Points(starGeo, starMat));
-    }
-
-    // ============================================================================
-    // 3. 3D AVATARS, NAME TAGS & CRYSTAL VISUALS
-    // ============================================================================
-    function createNameSprite(name, colorHex) {
-        const canvas = document.createElement('canvas');
-        canvas.width = 256;
-        canvas.height = 64;
-        const ctx = canvas.getContext('2d');
-
-        // Pill background
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
-        ctx.beginPath();
-        ctx.roundRect(16, 10, 224, 44, 22);
-        ctx.fill();
-
-        ctx.strokeStyle = colorHex;
-        ctx.lineWidth = 4;
-        ctx.stroke();
-
-        // Name text
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 24px Outfit, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(name, 128, 33);
-
-        const tex = new THREE.CanvasTexture(canvas);
-        const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
-        const sprite = new THREE.Sprite(mat);
-        sprite.scale.set(2.8, 0.7, 1);
-        sprite.position.set(0, 1.55, 0);
-        return sprite;
-    }
-
-    function getOrCreatePlayerMesh(playerData) {
-        if (app.playerMeshes.has(playerData.id)) {
-            return app.playerMeshes.get(playerData.id);
-        }
-
-        const group = new THREE.Group();
-        const colorInt = new THREE.Color(playerData.color);
-
-        // Stylized Hover-Bot Cube Chassis
-        const bodyGeo = new THREE.BoxGeometry(1.3, 1.3, 1.3);
-        const bodyMat = new THREE.MeshStandardMaterial({
-            color: colorInt,
-            roughness: 0.25,
-            metalness: 0.2
-        });
-        const body = new THREE.Mesh(bodyGeo, bodyMat);
-        body.castShadow = true;
-        body.receiveShadow = true;
-        group.add(body);
-
-        // Glowing Visor (Indicates forward facing direction)
-        const visorGeo = new THREE.BoxGeometry(0.95, 0.34, 0.2);
-        const visorMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-        const visor = new THREE.Mesh(visorGeo, visorMat);
-        visor.position.set(0, 0.2, 0.62);
-        body.add(visor);
-
-        // Thruster Ring Underneath
-        const ringGeo = new THREE.TorusGeometry(0.48, 0.08, 8, 20);
-        const ringMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
-        const ring = new THREE.Mesh(ringGeo, ringMat);
-        ring.rotation.x = Math.PI / 2;
-        ring.position.y = -0.68;
-        group.add(ring);
-
-        // Floating Name Tag
-        const labelSprite = createNameSprite(playerData.name, playerData.color);
-        group.add(labelSprite);
-
-        group.position.set(playerData.x, playerData.y, playerData.z);
-        app.scene.add(group);
-
-        const meshObj = {
-            group,
-            body,
-            ring,
-            labelSprite,
-            targetPos: new THREE.Vector3(playerData.x, playerData.y, playerData.z),
-            targetYaw: playerData.yaw || 0
+      } else if (p.cls === "mage") {
+        const proj = {
+          id: "pr-" + Math.random().toString(36).slice(2, 😎,
+          ownerId: p.id,
+          isPlayer: true,
+          x: p.x + Math.cos(angle) * 22,
+          y: p.y + Math.sin(angle) * 22,
+          vx: Math.cos(angle) * 380,
+          vy: Math.sin(angle) * 380,
+          radius: 13,
+          dmg: Math.floor(getEffectiveAtk() * 2.1),
+          color: "#f97316",
+          life: 1.1,
+          aoe: 95
         };
-        app.playerMeshes.set(playerData.id, meshObj);
-        return meshObj;
-    }
-
-    function removePlayerMesh(id) {
-        const obj = app.playerMeshes.get(id);
-        if (obj) {
-            app.scene.remove(obj.group);
-            app.playerMeshes.delete(id);
-        }
-    }
-
-    function getOrCreateCrystalMesh(crystal) {
-        if (app.crystalMeshes.has(crystal.id)) {
-            return app.crystalMeshes.get(crystal.id);
-        }
-
-        const group = new THREE.Group();
-        const coreGeo = new THREE.OctahedronGeometry(0.55, 0);
-        const coreMat = new THREE.MeshStandardMaterial({
-            color: 0xfbbf24,
-            emissive: 0xf59e0b,
-            emissiveIntensity: 0.65,
-            roughness: 0.1,
-            metalness: 0.8
+        state.projectiles.push(proj);
+        broadcastEvent({ type: "projectile", proj });
+      } else if (p.cls === "ranger") {
+        [-0.22, 0, 0.22].forEach(offset => {
+          const a = angle + offset;
+          const proj = {
+            id: "pr-" + Math.random().toString(36).slice(2, 😎,
+            ownerId: p.id,
+            isPlayer: true,
+            x: p.x + Math.cos(a) * 20,
+            y: p.y + Math.sin(a) * 20,
+            vx: Math.cos(a) * 520,
+            vy: Math.sin(a) * 520,
+            radius: 6,
+            dmg: Math.floor(getEffectiveAtk() * 1.15),
+            color: "#34d399",
+            life: 0.85,
+            aoe: 0
+          };
+          state.projectiles.push(proj);
+          broadcastEvent({ type: "projectile", proj });
         });
-        const core = new THREE.Mesh(coreGeo, coreMat);
-        core.castShadow = true;
-        group.add(core);
-
-        const ringGeo = new THREE.TorusGeometry(0.75, 0.05, 8, 24);
-        const ringMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
-        const ring = new THREE.Mesh(ringGeo, ringMat);
-        ring.rotation.x = Math.PI / 2.4;
-        group.add(ring);
-
-        group.position.set(crystal.x, crystal.y, crystal.z);
-        app.scene.add(group);
-
-        const obj = { group, core, ring };
-        app.crystalMeshes.set(crystal.id, obj);
-        return obj;
+      } else if (p.cls === "cleric") {
+        const healAmt = Math.floor(45 + p.level * 12);
+        p.hp = Math.min(p.maxHp, p.hp + healAmt);
+        soundEngine.play("heal");
+        spawnParticles(p.x, p.y, "#4ade80", 20, 140);
+        spawnFloatingText(p.x, p.y - 30, +${healAmt} HP, "#4ade80", 15);
+        broadcastEvent({ type: "partyHeal", x: p.x, y: p.y, amount: healAmt });
+      }
+      updateHud();
     }
 
-    function spawnBurstParticles(x, y, z, colorHex = 0xfbbf24) {
-        for (let i = 0; i < 12; i++) {
-            const geo = new THREE.BoxGeometry(0.18, 0.18, 0.18);
-            const mat = new THREE.MeshBasicMaterial({ color: colorHex });
-            const mesh = new THREE.Mesh(geo, mat);
-            mesh.position.set(x, y, z);
-            app.scene.add(mesh);
-            app.particles.push({
-                mesh,
-                vx: (Math.random() - 0.5) * 9,
-                vy: Math.random() * 7 + 2,
-                vz: (Math.random() - 0.5) * 9,
-                life: 0.55
-            });
+    function performDash() {
+      const p = state.player;
+      if (!state.started || p.dashCd > 0) return;
+      p.dashCd = 2.4;
+      p.dashTimer = 0.16;
+      p.invulnTimer = 0.25;
+      const moveAngle = Math.hypot(p.vx, p.vy) > 5 ? Math.atan2(p.vy, p.vx) : getAimAngle();
+      p.vx = Math.cos(moveAngle) * 620;
+      p.vy = Math.sin(moveAngle) * 620;
+      spawnParticles(p.x, p.y, "#38bdf8", 10, 110);
+    }
+
+    function usePotion() {
+      const p = state.player;
+      if (!state.started || p.potions <= 0 || (p.hp >= p.maxHp && p.mp >= p.maxMp)) return;
+      p.potions--;
+      const healHp = Math.floor(p.maxHp * 0.48);
+      const healMp = Math.floor(p.maxMp * 0.38);
+      p.hp = Math.min(p.maxHp, p.hp + healHp);
+      p.mp = Math.min(p.maxMp, p.mp + healMp);
+      soundEngine.play("heal");
+      spawnParticles(p.x, p.y, "#10b981", 12, 90);
+      spawnFloatingText(p.x, p.y - 28, +${healHp} HP, "#34d399", 14);
+      updateHud();
+    }
+
+    function damageMonster(m, dmg) {
+      if (!m || !m.alive) return;
+      const variance = 0.9 + Math.random() * 0.22;
+      const finalDmg = Math.max(1, Math.floor(dmg * variance));
+      soundEngine.play("hit");
+      spawnParticles(m.x, m.y, "#f87171", 6, 95);
+      spawnFloatingText(m.x, m.y - m.radius - 6, -${finalDmg}, "#fca5a5", 14);
+
+      if (state.mode === "p2p-guest") {
+        if (net.hostConn && net.hostConn.open) {
+          net.hostConn.send({ type: "hitMonster", monsterId: m.id, dmg: finalDmg, attackerId: state.player.id });
         }
+        return;
+      }
+
+      applyMonsterDamageAuthoritative(m, finalDmg, state.player.id);
     }
 
-    // ============================================================================
-    // 4. AUTHORITATIVE GAME LOGIC (Runs on Host & Solo)
-    // ============================================================================
-    const CRYSTAL_SPAWN_POINTS = [
-        { x: 0, y: 3.6, z: 0 },
-        { x: -10, y: 4.8, z: -10 },
-        { x: 10, y: 4.8, z: -10 },
-        { x: -10, y: 4.8, z: 10 },
-        { x: 10, y: 4.8, z: 10 },
-        { x: 0, y: 2.4, z: -9.5 },
-        { x: 0, y: 2.4, z: 9.5 },
-        { x: -9.5, y: 3.0, z: 0 },
-        { x: 9.5, y: 3.0, z: 0 },
-        { x: -5.5, y: 1.0, z: -5.5 },
-        { x: 5.5, y: 1.0, z: 5.5 },
-        { x: -5.5, y: 1.0, z: 5.5 },
-        { x: 5.5, y: 1.0, z: -5.5 }
-    ];
+    function applyMonsterDamageAuthoritative(m, dmg, attackerId) {
+      if (!m.alive) return;
+      m.hp -= dmg;
+      if (m.hp <= 0) {
+        m.hp = 0;
+        m.alive = false;
+        m.respawnTimer = m.isBoss ? 24 : 10;
+        spawnParticles(m.x, m.y, m.color, 18, 150);
 
-    function initAuthoritativeWorld() {
-        app.players = {};
-        app.crystals = [];
-
-        // Spawn local host/solo player
-        spawnPlayerState(app.localId, app.localName, app.selectedColor);
-
-        // Spawn collectible energy crystals
-        const shuffled = [...CRYSTAL_SPAWN_POINTS].sort(() => Math.random() - 0.5);
-        for (let i = 0; i < PHYSICS.CRYSTAL_COUNT; i++) {
-            const pt = shuffled[i % shuffled.length];
-            app.crystals.push({
-                id: `c_${i}`,
-                x: pt.x,
-                y: pt.y,
-                z: pt.z,
-                active: true,
-                respawnTimer: 0
-            });
-        }
-    }
-
-    function spawnPlayerState(id, name, color) {
-        const angle = Math.random() * Math.PI * 2;
-        const radius = 4 + Math.random() * 4;
-        app.players[id] = {
-            id,
-            name,
-            color,
-            x: Math.cos(angle) * radius,
-            y: 3.0,
-            z: Math.sin(angle) * radius,
-            vx: 0,
-            vy: 0,
-            vz: 0,
-            yaw: 0,
-            grounded: false,
-            jumpsLeft: 2,
-            dashCooldown: 0,
-            score: 0,
-            input: { moveX: 0, moveZ: 0, jumpPressed: false, dashPressed: false, cameraYaw: 0 }
+        const dropType = Math.random() < 0.24 ? "gear" : (Math.random() < 0.55 ? "potion" : "gold");
+        const loot = {
+          id: "lt-" + Math.random().toString(36).slice(2, 9),
+          type: dropType,
+          x: m.x + (Math.random() - 0.5) * 24,
+          y: m.y + (Math.random() - 0.5) * 24,
+          value: dropType === "gold" ? m.gold : 1
         };
-    }
+        state.lootDrops.push(loot);
 
-    function stepAuthoritativePhysics(dt) {
-        // Feed local player's latest input into their authoritative record
-        if (app.players[app.localId]) {
-            app.players[app.localId].input = { ...app.input };
-            // Consume edge-triggered actions
-            app.input.jumpPressed = false;
-            app.input.dashPressed = false;
+        if (attackerId === state.player.id) {
+          grantXpAndGold(m.xp, m.gold, m.type);
         }
-
-        // Update every active player
-        Object.values(app.players).forEach((p) => {
-            const inp = p.input;
-            if (p.dashCooldown > 0) p.dashCooldown = Math.max(0, p.dashCooldown - dt);
-
-            // Convert camera-relative 2D input into world XZ velocity
-            const sin = Math.sin(inp.cameraYaw || 0);
-            const cos = Math.cos(inp.cameraYaw || 0);
-            const forwardX = -sin;
-            const forwardZ = -cos;
-            const rightX = cos;
-            const rightZ = -sin;
-
-            const wishX = rightX * inp.moveX + forwardX * (-inp.moveZ);
-            const wishZ = rightZ * inp.moveX + forwardZ * (-inp.moveZ);
-            const wishLen = Math.hypot(wishX, wishZ);
-
-            if (wishLen > 0.05) {
-                const nx = wishX / wishLen;
-                const nz = wishZ / wishLen;
-                const speedMult = Math.min(1, wishLen);
-                p.vx = THREE.MathUtils.lerp(p.vx, nx * PHYSICS.MOVE_SPEED * speedMult, 12 * dt);
-                p.vz = THREE.MathUtils.lerp(p.vz, nz * PHYSICS.MOVE_SPEED * speedMult, 12 * dt);
-
-                // Smoothly rotate character toward movement vector
-                const targetYaw = Math.atan2(nx, nz);
-                let diff = targetYaw - p.yaw;
-                while (diff < -Math.PI) diff += Math.PI * 2;
-                while (diff > Math.PI) diff -= Math.PI * 2;
-                p.yaw += diff * Math.min(1, 14 * dt);
-            } else {
-                p.vx = THREE.MathUtils.lerp(p.vx, 0, 10 * dt);
-                p.vz = THREE.MathUtils.lerp(p.vz, 0, 10 * dt);
-            }
-
-            // Double Jump
-            if (inp.jumpPressed) {
-                inp.jumpPressed = false;
-                if (p.grounded || p.jumpsLeft > 0) {
-                    p.vy = PHYSICS.JUMP_FORCE;
-                    p.grounded = false;
-                    p.jumpsLeft = Math.max(0, p.jumpsLeft - 1);
-                }
-            }
-
-            // Forward Air/Ground Dash
-            if (inp.dashPressed) {
-                inp.dashPressed = false;
-                if (p.dashCooldown <= 0) {
-                    p.vx += Math.sin(p.yaw) * PHYSICS.DASH_FORCE;
-                    p.vz += Math.cos(p.yaw) * PHYSICS.DASH_FORCE;
-                    p.vy = Math.max(p.vy, 4.5);
-                    p.dashCooldown = PHYSICS.DASH_COOLDOWN;
-                }
-            }
-
-            // Apply Gravity
-            p.vy += PHYSICS.GRAVITY * dt;
-
-            // Integrate Horizontal & Check Wall Collisions
-            p.x += p.vx * dt;
-            p.z += p.vz * dt;
-
-            const half = PHYSICS.PLAYER_HALF_SIZE;
-            for (const plat of app.platforms) {
-                if (p.y + half > plat.minY + 0.1 && p.y - half < plat.maxY - 0.1) {
-                    if (p.x + half > plat.minX && p.x - half < plat.maxX &&
-                        p.z + half > plat.minZ && p.z - half < plat.maxZ) {
-                        // Push out along shallowest axis
-                        const penLeft = (p.x + half) - plat.minX;
-                        const penRight = plat.maxX - (p.x - half);
-                        const penFront = (p.z + half) - plat.minZ;
-                        const penBack = plat.maxZ - (p.z - half);
-                        const minPen = Math.min(penLeft, penRight, penFront, penBack);
-                        if (minPen === penLeft) { p.x = plat.minX - half; p.vx = 0; }
-                        else if (minPen === penRight) { p.x = plat.maxX + half; p.vx = 0; }
-                        else if (minPen === penFront) { p.z = plat.minZ - half; p.vz = 0; }
-                        else { p.z = plat.maxZ + half; p.vz = 0; }
-                    }
-                }
-            }
-
-            // Integrate Vertical & Check Floor Landing
-            const prevBottom = p.y - half;
-            p.y += p.vy * dt;
-            const newBottom = p.y - half;
-            p.grounded = false;
-
-            if (p.vy <= 0) {
-                for (const plat of app.platforms) {
-                    if (p.x + half > plat.minX && p.x - half < plat.maxX &&
-                        p.z + half > plat.minZ && p.z - half < plat.maxZ) {
-                        if (prevBottom >= plat.maxY - 0.25 && newBottom <= plat.maxY) {
-                            p.y = plat.maxY + half;
-                            p.vy = 0;
-                            p.grounded = true;
-                            p.jumpsLeft = 2;
-                            break;
-                        }
-                    }
-                }
-            }
-
-            // Respawn if fallen off the floating arena
-            if (p.y < -14) {
-                p.x = (Math.random() - 0.5) * 6;
-                p.y = 7.5;
-                p.z = (Math.random() - 0.5) * 6;
-                p.vx = 0;
-                p.vy = 0;
-                p.vz = 0;
-                p.jumpsLeft = 2;
-            }
-
-            // Crystal Collection Check
-            for (const c of app.crystals) {
-                if (!c.active) continue;
-                const dist = Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z);
-                if (dist < 1.45) {
-                    c.active = false;
-                    c.respawnTimer = 4.5;
-                    p.score += 1;
-                    spawnBurstParticles(c.x, c.y, c.z, 0xfbbf24);
-
-                    // Broadcast instant pickup event for particle FX on clients
-                    broadcastPacket({ type: 'PICKUP', x: c.x, y: c.y, z: c.z, playerId: p.id });
-
-                    if (p.score >= PHYSICS.WIN_SCORE) {
-                        handleRoundWin(p);
-                    }
-                }
-            }
-        });
-
-        // Crystal Respawn Timers
-        for (const c of app.crystals) {
-            if (!c.active) {
-                c.respawnTimer -= dt;
-                if (c.respawnTimer <= 0) {
-                    // Pick an unoccupied spawn point
-                    const available = CRYSTAL_SPAWN_POINTS.filter(pt =>
-                        !app.crystals.some(other => other.active && Math.hypot(other.x - pt.x, other.z - pt.z) < 1)
-                    );
-                    const chosen = available[Math.floor(Math.random() * available.length)] || CRYSTAL_SPAWN_POINTS[0];
-                    c.x = chosen.x;
-                    c.y = chosen.y;
-                    c.z = chosen.z;
-                    c.active = true;
-                }
-            }
+        if (state.mode === "p2p-host") {
+          broadcastToPeers({
+            type: "monsterKilled",
+            monsterId: m.id,
+            monsterType: m.type,
+            xp: m.xp,
+            gold: m.gold,
+            killerId: attackerId
+          });
         }
-    }
-
-    function handleRoundWin(winner) {
-        showToast(`🏆 ${winner.name} wins the round with ${PHYSICS.WIN_SCORE} crystals! Resetting scores...`, 'gold');
-        broadcastPacket({ type: 'ROUND_WIN', winnerName: winner.name });
-        Object.values(app.players).forEach(pl => {
-            pl.score = 0;
-            pl.y = 6;
-        });
-    }
-
-    // ============================================================================
-    // 5. PEERJS (WEBRTC) HOST & CLIENT NETWORKING
-    // ============================================================================
-    function startHostSession() {
-        const code = generateRoomCode();
-        app.roomCode = code;
-        app.mode = 'HOST';
-        app.localId = 'host';
-
-        dom.btnHost.disabled = true;
-        dom.btnHost.textContent = 'STARTING HOST...';
-
-        // Create PeerJS peer with predictable prefixed room code ID
-        const peerId = `${PEER_PREFIX}${code}`;
-        app.peer = new Peer(peerId, { debug: 1 });
-
-        app.peer.on('open', (id) => {
-            dom.btnHost.disabled = false;
-            dom.btnHost.textContent = 'HOST ROOM';
-
-            initAuthoritativeWorld();
-            enterArenaHUD('HOSTING ROOM', code);
-            updateNetworkHUD('Online (Host)', '1 Player • Ready', true);
-            showToast(`Room ${code} is LIVE! Share this code with friends to join.`, 'success');
-        });
-
-        app.peer.on('connection', (conn) => {
-            setupHostClientConnection(conn);
-        });
-
-        app.peer.on('error', (err) => {
-            console.error('PeerJS Host Error:', err);
-            dom.btnHost.disabled = false;
-            dom.btnHost.textContent = 'HOST ROOM';
-            if (err.type === 'unavailable-id') {
-                // Rare collision: retry automatically with a fresh code
-                app.peer.destroy();
-                startHostSession();
-            } else {
-                showToast(`Host Network Error: ${err.type || err.message}`, 'error');
-            }
-        });
-    }
-
-    function setupHostClientConnection(conn) {
-        conn.on('open', () => {
-            const clientId = conn.peer;
-            app.clientConns.set(clientId, conn);
-
-            conn.on('data', (data) => {
-                if (!data || typeof data !== 'object') return;
-
-                if (data.type === 'HELLO') {
-                    const cleanName = (data.name || 'Guest').slice(0, 12);
-                    const color = data.color || ARENA_COLORS[1].hex;
-                    spawnPlayerState(clientId, cleanName, color);
-                    showToast(`${cleanName} joined your arena!`, 'success');
-                    updateHostMetrics();
-                } else if (data.type === 'INPUT') {
-                    const p = app.players[clientId];
-                    if (p) {
-                        p.input.moveX = data.moveX || 0;
-                        p.input.moveZ = data.moveZ || 0;
-                        p.input.cameraYaw = data.cameraYaw || 0;
-                        if (data.jumpPressed) p.input.jumpPressed = true;
-                        if (data.dashPressed) p.input.dashPressed = true;
-                    }
-                } else if (data.type === 'PING') {
-                    conn.send({ type: 'PONG', t: data.t });
-                }
-            });
-
-            conn.on('close', () => {
-                const leaving = app.players[clientId];
-                if (leaving) {
-                    showToast(`${leaving.name} disconnected.`, 'info');
-                    delete app.players[clientId];
-                    removePlayerMesh(clientId);
-                }
-                app.clientConns.delete(clientId);
-                updateHostMetrics();
-            });
-        });
-    }
-
-    function updateHostMetrics() {
-        const count = Object.keys(app.players).length;
-        updateNetworkHUD('Hosting Live', `${count} Player${count === 1 ? '' : 's'} Connected`, true);
-    }
-
-    function broadcastPacket(packet) {
-        if (app.mode !== 'HOST') return;
-        app.clientConns.forEach((conn) => {
-            if (conn.open) {
-                conn.send(packet);
-            }
-        });
-    }
-
-    function broadcastWorldSnapshot() {
-        if (app.mode !== 'HOST' || app.clientConns.size === 0) return;
-
-        // Pack compact state snapshot
-        const packedPlayers = {};
-        for (const [id, p] of Object.entries(app.players)) {
-            packedPlayers[id] = {
-                id: p.id,
-                name: p.name,
-                color: p.color,
-                x: Number(p.x.toFixed(2)),
-                y: Number(p.y.toFixed(2)),
-                z: Number(p.z.toFixed(2)),
-                yaw: Number(p.yaw.toFixed(2)),
-                score: p.score
-            };
+        if (m.isBoss) {
+          const msg = "Ignis the Ember Wyrm has been vanquished!";
+          appendChatMessage("Realm", msg, true);
+          showToast(msg, "bg-amber-900 border-amber-300 text-amber-100");
+          if (state.mode === "p2p-host") broadcastToPeers({ type: "chat", sender: "Realm", text: msg, isSystem: true });
         }
-
-        const packedCrystals = app.crystals.map(c => ({
-            id: c.id,
-            x: c.x,
-            y: c.y,
-            z: c.z,
-            active: c.active
-        }));
-
-        broadcastPacket({
-            type: 'STATE',
-            players: packedPlayers,
-            crystals: packedCrystals
-        });
+      }
     }
 
-    function startClientSession(code) {
-        app.roomCode = code;
-        app.mode = 'CLIENT';
+    function damageLocalPlayer(rawDmg) {
+      const p = state.player;
+      if (p.invulnTimer > 0) return;
+      const reduced = Math.max(2, rawDmg - getEffectiveDef());
+      p.hp -= reduced;
+      p.invulnTimer = 0.45;
+      spawnFloatingText(p.x, p.y - 26, -${reduced}, "#ef4444", 14);
+      spawnParticles(p.x, p.y, "#ef4444", 5, 70);
 
-        dom.btnJoin.disabled = true;
-        dom.btnJoin.textContent = '...';
-
-        app.peer = new Peer({ debug: 1 });
-
-        app.peer.on('open', (myId) => {
-            app.localId = myId;
-            const hostPeerId = `${PEER_PREFIX}${code}`;
-            const conn = app.peer.connect(hostPeerId, { reliable: false });
-            app.hostConn = conn;
-
-            // Timeout safeguard if room code doesn't exist
-            const connectTimeout = setTimeout(() => {
-                if (!conn.open) {
-                    showToast(`Could not find Room "${code}". Check the code on the Host screen.`, 'error');
-                    teardownSession();
-                }
-            }, 6500);
-
-            conn.on('open', () => {
-                clearTimeout(connectTimeout);
-                dom.btnJoin.disabled = false;
-                dom.btnJoin.textContent = 'JOIN';
-
-                // Introduce ourselves to the Host
-                conn.send({
-                    type: 'HELLO',
-                    name: app.localName,
-                    color: app.selectedColor
-                });
-
-                enterArenaHUD('CONNECTED TO', code);
-                updateNetworkHUD('Connected', 'Syncing with Host...', true);
-                showToast(`Joined Room ${code}!`, 'success');
-            });
-
-            conn.on('data', (data) => {
-                if (!data || typeof data !== 'object') return;
-
-                if (data.type === 'STATE') {
-                    applyHostSnapshot(data);
-                } else if (data.type === 'PICKUP') {
-                    spawnBurstParticles(data.x, data.y, data.z, 0xfbbf24);
-                } else if (data.type === 'ROUND_WIN') {
-                    showToast(`🏆 ${data.winnerName} reached ${PHYSICS.WIN_SCORE} crystals!`, 'gold');
-                } else if (data.type === 'PONG') {
-                    app.pingMs = Math.round(performance.now() - data.t);
-                    const count = Object.keys(app.players).length;
-                    updateNetworkHUD('Connected', `${count} Players • ${app.pingMs}ms`, true);
-                }
-            });
-
-            conn.on('close', () => {
-                showToast('Host closed the room.', 'error');
-                teardownSession();
-            });
-        });
-
-        app.peer.on('error', (err) => {
-            console.error('PeerJS Client Error:', err);
-            dom.btnJoin.disabled = false;
-            dom.btnJoin.textContent = 'JOIN';
-            showToast(`Connection failed: ${err.type || 'Room not found'}`, 'error');
-            teardownSession();
-        });
+      if (p.hp <= 0) {
+        p.hp = p.maxHp;
+        p.mp = p.maxMp;
+        p.x = 1200 + (Math.random() - 0.5) * 60;
+        p.y = 920 + (Math.random() - 0.5) * 60;
+        showToast("You fell in battle and revived at Sanctuary Village!", "bg-rose-950/95 border-rose-400 text-rose-200");
+      }
+      updateHud();
     }
 
-    function applyHostSnapshot(snapshot) {
-        // Remove players no longer in snapshot
-        for (const existingId of Object.keys(app.players)) {
-            if (!snapshot.players[existingId]) {
-                delete app.players[existingId];
-                removePlayerMesh(existingId);
-            }
+    /* ============================================================================
+       7. GAME SIMULATION LOOP
+       ============================================================================ */
+    function update(dt) {
+      if (!state.started) return;
+      const p = state.player;
+      const cls = CLASSES[p.cls];
+
+      if (p.attackCd > 0) p.attackCd = Math.max(0, p.attackCd - dt);
+      if (p.skillCd > 0) p.skillCd = Math.max(0, p.skillCd - dt);
+      if (p.dashCd > 0) p.dashCd = Math.max(0, p.dashCd - dt);
+      if (p.dashTimer > 0) p.dashTimer = Math.max(0, p.dashTimer - dt);
+      if (p.invulnTimer > 0) p.invulnTimer = Math.max(0, p.invulnTimer - dt);
+      if (p.swingTimer > 0) p.swingTimer = Math.max(0, p.swingTimer - dt);
+      if (p.chatTimer > 0) {
+        p.chatTimer = Math.max(0, p.chatTimer - dt);
+        if (p.chatTimer === 0) p.chatBubble = "";
+      }
+
+      p.mp = Math.min(p.maxMp, p.mp + 4.5 * dt);
+      const distFountain = Math.hypot(p.x - 1200, p.y - 900);
+      if (distFountain < 110) {
+        p.hp = Math.min(p.maxHp, p.hp + 26 * dt);
+        p.mp = Math.min(p.maxMp, p.mp + 18 * dt);
+      }
+
+      if (p.dashTimer <= 0) {
+        let ix = 0, iy = 0;
+        if (state.keys["KeyW"] || state.keys["ArrowUp"]) iy -= 1;
+        if (state.keys["KeyS"] || state.keys["ArrowDown"]) iy += 1;
+        if (state.keys["KeyA"] || state.keys["ArrowLeft"]) ix -= 1;
+        if (state.keys["KeyD"] || state.keys["ArrowRight"]) ix += 1;
+        if (state.joystick.active) {
+          ix += state.joystick.dx;
+          iy += state.joystick.dy;
         }
-
-        // Update or add players
-        for (const [id, pData] of Object.entries(snapshot.players)) {
-            app.players[id] = pData;
-            const meshObj = getOrCreatePlayerMesh(pData);
-            meshObj.targetPos.set(pData.x, pData.y, pData.z);
-            meshObj.targetYaw = pData.yaw;
-        }
-
-        // Sync crystals
-        app.crystals = snapshot.crystals;
-    }
-
-    function sendClientInputPacket() {
-        if (app.mode !== 'CLIENT' || !app.hostConn || !app.hostConn.open) return;
-
-        app.hostConn.send({
-            type: 'INPUT',
-            moveX: Number(app.input.moveX.toFixed(2)),
-            moveZ: Number(app.input.moveZ.toFixed(2)),
-            jumpPressed: app.input.jumpPressed,
-            dashPressed: app.input.dashPressed,
-            cameraYaw: Number(app.camYaw.toFixed(2))
-        });
-
-        app.input.jumpPressed = false;
-        app.input.dashPressed = false;
-    }
-
-    function startSoloSession() {
-        app.roomCode = 'SOLO';
-        app.mode = 'SOLO';
-        app.localId = 'solo_player';
-
-        initAuthoritativeWorld();
-        enterArenaHUD('SANDBOX MODE', 'SOLO');
-        updateNetworkHUD('Offline Practice', 'Local Engine • 60 FPS', false);
-        showToast('Solo Arena Ready! Collect 15 glowing crystals.', 'info');
-    }
-
-    function teardownSession() {
-        if (app.peer) {
-            try { app.peer.destroy(); } catch (e) {}
-            app.peer = null;
-        }
-        app.hostConn = null;
-        app.clientConns.clear();
-        app.mode = 'LOBBY';
-
-        // Clear all 3D player & crystal meshes
-        app.playerMeshes.forEach((obj) => app.scene.remove(obj.group));
-        app.playerMeshes.clear();
-        app.crystalMeshes.forEach((obj) => app.scene.remove(obj.group));
-        app.crystalMeshes.clear();
-        app.players = {};
-        app.crystals = [];
-
-        dom.btnHost.disabled = false;
-        dom.btnHost.textContent = 'HOST ROOM';
-        dom.btnJoin.disabled = false;
-        dom.btnJoin.textContent = 'JOIN';
-
-        dom.hudOverlay.classList.add('hidden');
-        dom.lobbyOverlay.classList.remove('hidden');
-    }
-
-    function enterArenaHUD(roleText, codeText) {
-        dom.roleLabel.textContent = roleText;
-        dom.hudRoomCode.textContent = codeText;
-        dom.lobbyOverlay.classList.add('hidden');
-        dom.hudOverlay.classList.remove('hidden');
-    }
-
-    function updateNetworkHUD(statusTitle, metricsSub, isOnline) {
-        dom.netStatusText.lastChild.textContent = ` ${statusTitle}`;
-        dom.netMetrics.textContent = metricsSub;
-        if (isOnline) {
-            dom.netStatusText.className = 'flex items-center gap-1.5 font-bold text-emerald-400';
-            dom.netStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+        const mag = Math.hypot(ix, iy);
+        if (mag > 0.05) {
+          const norm = mag > 1 ? 1 / mag : 1;
+          p.vx = ix * norm * cls.speed;
+          p.vy = iy * norm * cls.speed;
         } else {
-            dom.netStatusText.className = 'flex items-center gap-1.5 font-bold text-amber-400';
-            dom.netStatusDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+          p.vx *= 0.72;
+          p.vy *= 0.72;
         }
-    }
+      }
 
-    function updateScoreboardHUD() {
-        const sorted = Object.values(app.players).sort((a, b) => b.score - a.score);
-        dom.scoreboardList.innerHTML = sorted.map((p) => {
-            const isMe = p.id === app.localId;
-            return `
-                <div class="flex items-center justify-between gap-2 py-0.5 ${isMe ? 'font-extrabold text-white' : 'text-slate-300'}">
-                    <div class="flex items-center gap-1.5 truncate">
-                        <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${p.color}"></span>
-                        <span class="truncate">${p.name}${isMe ? ' (You)' : ''}</span>
-                    </div>
-                    <span class="mono font-extrabold text-amber-300">${p.score}</span>
-                </div>
-            `;
-        }).join('');
-    }
+      p.x = Math.max(36, Math.min(WORLD_WIDTH - 36, p.x + p.vx * dt));
+      p.y = Math.max(36, Math.min(WORLD_HEIGHT - 36, p.y + p.vy * dt));
 
-    // ============================================================================
-    // 6. CROSS-DEVICE CONTROLS (Virtual Joystick + Touch Buttons + Keyboard + Orbit)
-    // ============================================================================
-    function initControls() {
-        // --- A. Keyboard Support (Desktop) ---
-        const keys = {};
-        window.addEventListener('keydown', (e) => {
-            if (app.mode === 'LOBBY') return;
-            keys[e.code] = true;
-            if (e.code === 'Space') {
-                e.preventDefault();
-                app.input.jumpPressed = true;
-            }
-            if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyE') {
-                app.input.dashPressed = true;
-            }
-            recomputeKeyboardAxes(keys);
-        });
+      if (state.mouse.down) performBasicAttack();
 
-        window.addEventListener('keyup', (e) => {
-            keys[e.code] = false;
-            recomputeKeyboardAxes(keys);
-        });
+      state.mouse.worldX = state.mouse.x + state.camera.x;
+      state.mouse.worldY = state.mouse.y + state.camera.y;
 
-        function recomputeKeyboardAxes(k) {
-            let x = 0, z = 0;
-            if (k['KeyA'] || k['ArrowLeft']) x -= 1;
-            if (k['KeyD'] || k['ArrowRight']) x += 1;
-            if (k['KeyW'] || k['ArrowUp']) z -= 1;
-            if (k['KeyS'] || k['ArrowDown']) z += 1;
-            app.input.moveX = x;
-            app.input.moveZ = z;
+      const dpr = window.devicePixelRatio || 1;
+      const vw = canvas.width / dpr;
+      const vh = canvas.height / dpr;
+      const targetCamX = Math.max(0, Math.min(WORLD_WIDTH - vw, p.x - vw / 2));
+      const targetCamY = Math.max(0, Math.min(WORLD_HEIGHT - vh, p.y - vh / 2));
+      state.camera.x += (targetCamX - state.camera.x) * Math.min(1, 10 * dt);
+      state.camera.y += (targetCamY - state.camera.y) * Math.min(1, 10 * dt);
+
+      const zoneEl = document.getElementById("zoneBanner");
+      if (distFountain < 260) zoneEl.textContent = "Sanctuary Village (Safe Zone)";
+      else if (p.y < 470 && p.x > 750 && p.x < 1650) zoneEl.textContent = "Volcanic Caldera — Boss Zone";
+      else if (p.x >= 1550) zoneEl.textContent = "Ruined Bastion";
+      else zoneEl.textContent = "Whispering Woods";
+
+      if (state.mode !== "p2p-guest") {
+        updateMonstersAI(dt);
+      } else {
+        for (const m of state.monsters) {
+          if (!m.alive) continue;
+          if (Math.hypot(m.x - p.x, m.y - p.y) < m.radius + 18) {
+            damageLocalPlayer(m.atk);
+          }
         }
+      }
 
-        // --- B. Virtual Analog Touch Joystick (iPad / Mobile) ---
-        let joyTouchId = null;
-        const maxRadius = 46;
+      for (let i = state.projectiles.length - 1; i >= 0; i--) {
+        const pr = state.projectiles[i];
+        pr.x += pr.vx * dt;
+        pr.y += pr.vy * dt;
+        pr.life -= dt;
+        let hit = false;
 
-        function handleJoystickMove(clientX, clientY) {
-            const rect = dom.joystickZone.getBoundingClientRect();
-            const centerX = rect.left + rect.width / 2;
-            const centerY = rect.top + rect.height / 2;
-            let dx = clientX - centerX;
-            let dy = clientY - centerY;
-            const dist = Math.hypot(dx, dy);
-
-            if (dist > maxRadius) {
-                dx = (dx / dist) * maxRadius;
-                dy = (dy / dist) * maxRadius;
-            }
-
-            dom.joystickKnob.style.transform = `translate3d(${dx}px, ${dy}px, 0px)`;
-            app.input.moveX = dx / maxRadius;
-            app.input.moveZ = dy / maxRadius;
-        }
-
-        function resetJoystick() {
-            joyTouchId = null;
-            dom.joystickKnob.style.transform = 'translate3d(0px, 0px, 0px)';
-            app.input.moveX = 0;
-            app.input.moveZ = 0;
-        }
-
-        dom.joystickZone.addEventListener('touchstart', (e) => {
-            e.preventDefault();
-            if (joyTouchId !== null) return;
-            const t = e.changedTouches[0];
-            joyTouchId = t.identifier;
-            handleJoystickMove(t.clientX, t.clientY);
-        }, { passive: false });
-
-        window.addEventListener('touchmove', (e) => {
-            if (joyTouchId === null) return;
-            for (let i = 0; i < e.changedTouches.length; i++) {
-                const t = e.changedTouches[i];
-                if (t.identifier === joyTouchId) {
-                    handleJoystickMove(t.clientX, t.clientY);
-                    break;
+        if (pr.isPlayer) {
+          for (const m of state.monsters) {
+            if (!m.alive) continue;
+            if (Math.hypot(m.x - pr.x, m.y - pr.y) < m.radius + pr.radius) {
+              hit = true;
+              if (pr.ownerId === p.id) {
+                if (pr.aoe > 0) {
+                  spawnParticles(pr.x, pr.y, "#f97316", 20, 170);
+                  for (const m2 of state.monsters) {
+                    if (m2.alive && Math.hypot(m2.x - pr.x, m2.y - pr.y) <= pr.aoe + m2.radius) {
+                      damageMonster(m2, pr.dmg);
+                    }
+                  }
+                } else {
+                  damageMonster(m, pr.dmg);
                 }
+              }
+              break;
             }
-        }, { passive: false });
+          }
+        } else {
+          if (Math.hypot(p.x - pr.x, p.y - pr.y) < 18 + pr.radius) {
+            hit = true;
+            damageLocalPlayer(pr.dmg);
+          }
+        }
 
-        window.addEventListener('touchend', (e) => {
-            if (joyTouchId === null) return;
-            for (let i = 0; i < e.changedTouches.length; i++) {
-                if (e.changedTouches[i].identifier === joyTouchId) {
-                    resetJoystick();
-                    break;
-                }
-            }
-        });
+        if (hit || pr.life <= 0) state.projectiles.splice(i, 1);
+      }
 
-        // Also allow Mouse Drag on Virtual Joystick for testing on desktop
-        let mouseJoyActive = false;
-        dom.joystickZone.addEventListener('mousedown', (e) => {
-            mouseJoyActive = true;
-            handleJoystickMove(e.clientX, e.clientY);
-        });
-        window.addEventListener('mousemove', (e) => {
-            if (mouseJoyActive) handleJoystickMove(e.clientX, e.clientY);
-        });
-        window.addEventListener('mouseup', () => {
-            if (mouseJoyActive) {
-                mouseJoyActive = false;
-                resetJoystick();
-            }
-        });
+      for (let i = state.lootDrops.length - 1; i >= 0; i--) {
+        const lt = state.lootDrops[i];
+        if (Math.hypot(lt.x - p.x, lt.y - p.y) < 34) {
+          soundEngine.play("loot");
+          if (lt.type === "gold") {
+            p.gold += lt.value;
+            spawnFloatingText(p.x, p.y - 26, +${lt.value} Gold, "#facc15", 13);
+          } else if (lt.type === "potion") {
+            p.potions++;
+            spawnFloatingText(p.x, p.y - 26, +1 Potion, "#34d399", 13);
+          } else if (lt.type === "gear") {
+            p.gearLevel++;
+            p.atkBonus += 3;
+            p.defBonus += 1;
+            spawnFloatingText(p.x, p.y - 30, Gear Upgraded! Lv.${p.gearLevel}, "#f59e0b", 15);
+            showToast(Found Relic Upgrade! Gear Lv.${p.gearLevel} (+3 ATK, +1 DEF), "bg-amber-950/95 border-amber-400 text-amber-200");
+          }
+          if (state.mode === "p2p-guest" && net.hostConn && net.hostConn.open) {
+            net.hostConn.send({ type: "pickupLoot", lootId: lt.id });
+          }
+          state.lootDrops.splice(i, 1);
+          updateHud();
+        }
+      }
 
-        // --- C. Touch Action Buttons (Jump & Dash) ---
-        const triggerJump = (e) => {
-            e.preventDefault();
-            app.input.jumpPressed = true;
-            dom.btnTouchJump.classList.add('pressed');
-            setTimeout(() => dom.btnTouchJump.classList.remove('pressed'), 120);
-        };
-        const triggerDash = (e) => {
-            e.preventDefault();
-            app.input.dashPressed = true;
-            dom.btnTouchDash.classList.add('pressed');
-            setTimeout(() => dom.btnTouchDash.classList.remove('pressed'), 120);
-        };
+      state.remotePlayers.forEach(rp => {
+        rp.x += (rp.tx - rp.x) * Math.min(1, 14 * dt);
+        rp.y += (rp.ty - rp.y) * Math.min(1, 14 * dt);
+        if (rp.chatTimer > 0) {
+          rp.chatTimer = Math.max(0, rp.chatTimer - dt);
+          if (rp.chatTimer === 0) rp.chatBubble = "";
+        }
+      });
 
-        dom.btnTouchJump.addEventListener('touchstart', triggerJump, { passive: false });
-        dom.btnTouchJump.addEventListener('mousedown', triggerJump);
+      for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+        const ft = state.floatingTexts[i];
+        ft.y += ft.vy * dt;
+        ft.life -= dt;
+        if (ft.life <= 0) state.floatingTexts.splice(i, 1);
+      }
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const pt = state.particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) state.particles.splice(i, 1);
+      }
 
-        dom.btnTouchDash.addEventListener('touchstart', triggerDash, { passive: false });
-        dom.btnTouchDash.addEventListener('mousedown', triggerDash);
+      state.syncTimer += dt;
+      if (state.syncTimer >= 0.065) {
+        state.syncTimer = 0;
+        syncMultiplayerTick();
+      }
+
+      updateHudCooldowns();
     }
 
-    function setupCameraOrbitControls() {
-        const canvas = app.renderer.domElement;
-        let isDragging = false;
-        let prevX = 0;
-        let prevY = 0;
-        let orbitTouchId = null;
+    function updateMonstersAI(dt) {
+      const targets = [{ id: state.player.id, x: state.player.x, y: state.player.y }];
+      state.remotePlayers.forEach(rp => targets.push({ id: rp.id, x: rp.x, y: rp.y }));
 
-        canvas.addEventListener('mousedown', (e) => {
-            isDragging = true;
-            prevX = e.clientX;
-            prevY = e.clientY;
-        });
-        window.addEventListener('mousemove', (e) => {
-            if (!isDragging) return;
-            const dx = e.clientX - prevX;
-            const dy = e.clientY - prevY;
-            prevX = e.clientX;
-            prevY = e.clientY;
-            app.camYaw -= dx * 0.0065;
-            app.camPitch = THREE.MathUtils.clamp(app.camPitch + dy * 0.005, 0.18, 1.15);
-            app.input.cameraYaw = app.camYaw;
-        });
-        window.addEventListener('mouseup', () => { isDragging = false; });
+      for (const m of state.monsters) {
+        if (!m.alive) {
+          m.respawnTimer -= dt;
+          if (m.respawnTimer <= 0) {
+            m.alive = true;
+            m.hp = m.maxHp;
+            m.x = m.homeX;
+            m.y = m.homeY;
+          }
+          continue;
+        }
+        if (m.atkCd > 0) m.atkCd = Math.max(0, m.atkCd - dt);
 
-        // Touch drag on canvas background orbits camera smoothly on iPad
-        canvas.addEventListener('touchstart', (e) => {
-            if (orbitTouchId !== null) return;
-            const t = e.changedTouches[0];
-            orbitTouchId = t.identifier;
-            prevX = t.clientX;
-            prevY = t.clientY;
-        }, { passive: true });
+        let closest = null;
+        let minDist = m.isBoss ? 440 : 310;
+        for (const t of targets) {
+          if (Math.hypot(t.x - 1200, t.y - 900) < 230) continue;
+          const d = Math.hypot(t.x - m.x, t.y - m.y);
+          if (d < minDist) {
+            minDist = d;
+            closest = t;
+          }
+        }
 
-        canvas.addEventListener('touchmove', (e) => {
-            if (orbitTouchId === null) return;
-            for (let i = 0; i < e.changedTouches.length; i++) {
-                const t = e.changedTouches[i];
-                if (t.identifier === orbitTouchId) {
-                    const dx = t.clientX - prevX;
-                    const dy = t.clientY - prevY;
-                    prevX = t.clientX;
-                    prevY = t.clientY;
-                    app.camYaw -= dx * 0.0075;
-                    app.camPitch = THREE.MathUtils.clamp(app.camPitch + dy * 0.006, 0.18, 1.15);
-                    app.input.cameraYaw = app.camYaw;
-                    break;
-                }
-            }
-        }, { passive: true });
-
-        canvas.addEventListener('touchend', (e) => {
-            for (let i = 0; i < e.changedTouches.length; i++) {
-                if (e.changedTouches[i].identifier === orbitTouchId) {
-                    orbitTouchId = null;
-                    break;
-                }
-            }
-        });
+        if (closest) {
+          const ang = Math.atan2(closest.y - m.y, closest.x - m.x);
+          const stopDist = m.ranged ? 190 : m.radius + 14;
+          if (minDist > stopDist) {
+            m.x += Math.cos(ang) * m.speed * dt;
+            m.y += Math.sin(ang) * m.speed * dt;
+          }
+          if ((m.ranged || m.isBoss) && m.atkCd <= 0 && minDist < 340) {
+            m.atkCd = m.isBoss ? 1.9 : 2.2;
+            const shots = m.isBoss ? [-0.28, 0, 0.28] : [0];
+            shots.forEach(off => {
+              const a = ang + off;
+              const proj = {
+                id: "ep-" + Math.random().toString(36).slice(2, 😎,
+                ownerId: m.id,
+                isPlayer: false,
+                x: m.x + Math.cos(a) * m.radius,
+                y: m.y + Math.sin(a) * m.radius,
+                vx: Math.cos(a) * 260,
+                vy: Math.sin(a) * 260,
+                radius: m.isBoss ? 10 : 7,
+                dmg: m.atk,
+                color: m.isBoss ? "#ef4444" : "#c084fc",
+                life: 1.5,
+                aoe: 0
+              };
+              state.projectiles.push(proj);
+              if (state.mode === "p2p-host") broadcastToPeers({ type: "projectile", proj });
+            });
+          }
+          if (closest.id === state.player.id && minDist < m.radius + 19 && m.atkCd <= 0) {
+            m.atkCd = 0.85;
+            damageLocalPlayer(m.atk);
+          }
+        } else {
+          const dh = Math.hypot(m.homeX - m.x, m.homeY - m.y);
+          if (dh > 12) {
+            const a = Math.atan2(m.homeY - m.y, m.homeX - m.x);
+            m.x += Math.cos(a) * (m.speed * 0.6) * dt;
+            m.y += Math.sin(a) * (m.speed * 0.6) * dt;
+          }
+        }
+      }
     }
 
-    // ============================================================================
-    // 7. MAIN RENDER & SYNC LOOP
-    // ============================================================================
-    let networkAccumulator = 0;
-    let pingAccumulator = 0;
-    let hudAccumulator = 0;
+    /* ============================================================================
+       8. CANVAS RENDERING
+       ============================================================================ */
+    function render() {
+      const dpr = window.devicePixelRatio || 1;
+      const vw = canvas.width / dpr;
+      const vh = canvas.height / dpr;
 
-    function animate() {
-        requestAnimationFrame(animate);
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, vw, vh);
 
-        const dt = Math.min(app.clock.getDelta(), 0.05);
-        const elapsed = app.clock.getElapsedTime();
+      ctx.save();
+      ctx.translate(-state.camera.x, -state.camera.y);
 
-        if (app.mode === 'LOBBY') {
-            // Gentle cinematic orbit around the empty floating arena in Lobby
-            app.camYaw += dt * 0.18;
-            app.camera.position.set(
-                Math.sin(app.camYaw) * 24,
-                13,
-                Math.cos(app.camYaw) * 24
-            );
-            app.camera.lookAt(0, 1.5, 0);
-            app.renderer.render(app.scene, app.camera);
-            return;
-        }
+      drawWorldTerrain(vw, vh);
+      drawHealingFountain();
 
-        // 1. Step Physics if Authoritative (HOST or SOLO)
-        if (app.mode === 'HOST' || app.mode === 'SOLO') {
-            app.input.cameraYaw = app.camYaw;
-            stepAuthoritativePhysics(dt);
+      for (const r of state.ruins) {
+        ctx.fillStyle = "#334155";
+        ctx.fillRect(r.x, r.y, r.w, r.h);
+        ctx.strokeStyle = "#475569";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(r.x, r.y, r.w, r.h);
+      }
 
-            // Broadcast world state to connected peers at ~30Hz
-            networkAccumulator += dt;
-            if (app.mode === 'HOST' && networkAccumulator >= 0.033) {
-                networkAccumulator = 0;
-                broadcastWorldSnapshot();
-            }
-        } else if (app.mode === 'CLIENT') {
-            // Stream inputs to Host at ~30Hz
-            networkAccumulator += dt;
-            if (networkAccumulator >= 0.033) {
-                networkAccumulator = 0;
-                sendClientInputPacket();
-            }
+      for (const lt of state.lootDrops) {
+        const bob = Math.sin(performance.now() * 0.005 + lt.x) * 3;
+        ctx.beginPath();
+        ctx.arc(lt.x, lt.y + bob, 11, 0, Math.PI * 2);
+        ctx.fillStyle = lt.type === "gold" ? "rgba(250, 204, 21, 0.25)" : lt.type === "gear" ? "rgba(245, 158, 11, 0.35)" : "rgba(52, 211, 153, 0.25)";
+        ctx.fill();
+        ctx.font = "16px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(lt.type === "gold" ? "🪙" : lt.type === "gear" ? "⚔️" : "🧪", lt.x, lt.y + bob);
+      }
 
-            // Ping Host every 2 seconds
-            pingAccumulator += dt;
-            if (pingAccumulator >= 2.0 && app.hostConn && app.hostConn.open) {
-                pingAccumulator = 0;
-                app.hostConn.send({ type: 'PING', t: performance.now() });
-            }
-        }
+      for (const m of state.monsters) {
+        if (!m.alive) continue;
+        drawMonster(m);
+      }
 
-        // 2. Sync & Interpolate 3D Player Avatars
-        for (const [id, p] of Object.entries(app.players)) {
-            const meshObj = getOrCreatePlayerMesh(p);
+      state.remotePlayers.forEach(rp => drawCharacter(rp, false));
+      drawCharacter(state.player, true);
 
-            if (app.mode === 'HOST' || app.mode === 'SOLO') {
-                meshObj.group.position.set(p.x, p.y, p.z);
-                meshObj.body.rotation.y = p.yaw;
-            } else {
-                // Smooth client-side interpolation
-                meshObj.group.position.lerp(meshObj.targetPos, Math.min(1, 18 * dt));
-                let diff = meshObj.targetYaw - meshObj.body.rotation.y;
-                while (diff < -Math.PI) diff += Math.PI * 2;
-                while (diff > Math.PI) diff -= Math.PI * 2;
-                meshObj.body.rotation.y += diff * Math.min(1, 16 * dt);
-            }
+      for (const pr of state.projectiles) {
+        ctx.beginPath();
+        ctx.arc(pr.x, pr.y, pr.radius, 0, Math.PI * 2);
+        ctx.fillStyle = pr.color;
+        ctx.shadowColor = pr.color;
+        ctx.shadowBlur = 10;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
 
-            // Hover bobbing animation on thruster ring
-            meshObj.ring.scale.setScalar(1 + Math.sin(elapsed * 8) * 0.08);
-        }
+      for (const t of state.trees) {
+        ctx.beginPath();
+        ctx.arc(t.x, t.y + 8, t.r * 0.9, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, t.r, 0, Math.PI * 2);
+        ctx.fillStyle = t.tone;
+        ctx.fill();
+        ctx.strokeStyle = "#052e16";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
 
-        // 3. Update Collectible Crystal Meshes
-        for (const c of app.crystals) {
-            const cObj = getOrCreateCrystalMesh(c);
-            cObj.group.visible = c.active;
-            if (c.active) {
-                cObj.core.rotation.y = elapsed * 2.4;
-                cObj.ring.rotation.z = elapsed * 1.8;
-                cObj.group.position.set(c.x, c.y + Math.sin(elapsed * 3.5 + c.x) * 0.18, c.z);
-            }
-        }
+      for (const pt of state.particles) {
+        ctx.globalAlpha = Math.max(0, pt.life * 1.5);
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.radius, 0, Math.PI * 2);
+        ctx.fillStyle = pt.color;
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
 
-        // 4. Update Burst Particles
-        for (let i = app.particles.length - 1; i >= 0; i--) {
-            const pt = app.particles[i];
-            pt.life -= dt;
-            pt.vy += PHYSICS.GRAVITY * 0.5 * dt;
-            pt.mesh.position.x += pt.vx * dt;
-            pt.mesh.position.y += pt.vy * dt;
-            pt.mesh.position.z += pt.vz * dt;
-            pt.mesh.scale.setScalar(Math.max(0.01, pt.life * 1.8));
-            if (pt.life <= 0) {
-                app.scene.remove(pt.mesh);
-                app.particles.splice(i, 1);
-            }
-        }
+      for (const ft of state.floatingTexts) {
+        ctx.globalAlpha = Math.max(0, ft.life);
+        ctx.font = bold ${ft.size}px Inter, sans-serif;
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#000000";
+        ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+      }
+      ctx.globalAlpha = 1;
 
-        // 5. Third-Person Follow Camera anchored on Local Player
-        const localMesh = app.playerMeshes.get(app.localId);
-        if (localMesh) {
-            const target = localMesh.group.position;
-            const horizDist = Math.cos(app.camPitch) * app.camDist;
-            const vertDist = Math.sin(app.camPitch) * app.camDist;
-
-            const desiredCamPos = new THREE.Vector3(
-                target.x + Math.sin(app.camYaw) * horizDist,
-                target.y + vertDist + 1.2,
-                target.z + Math.cos(app.camYaw) * horizDist
-            );
-
-            app.camera.position.lerp(desiredCamPos, Math.min(1, 12 * dt));
-            app.camera.lookAt(target.x, target.y + 1.1, target.z);
-        }
-
-        // 6. Refresh Scoreboard HUD every 250ms
-        hudAccumulator += dt;
-        if (hudAccumulator >= 0.25) {
-            hudAccumulator = 0;
-            updateScoreboardHUD();
-        }
-
-        app.renderer.render(app.scene, app.camera);
+      ctx.restore();
+      drawMinimap(vw, vh);
+      ctx.restore();
     }
 
-    // ============================================================================
-    // 8. BOOTSTRAP ON WINDOW LOAD
-    // ============================================================================
-    window.onload = function () {
-        initLobbyUI();
-        initThreeJS();
-        initControls();
-        animate();
-    };
-    </script>
+    function drawWorldTerrain(vw, vh) {
+      ctx.fillStyle = "#16261f";
+      ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+
+      ctx.fillStyle = "#1e2430";
+      ctx.fillRect(1550, 0, WORLD_WIDTH - 1550, WORLD_HEIGHT);
+
+      const grad = ctx.createRadialGradient(1200, 270, 40, 1200, 270, 420);
+      grad.addColorStop(0, "#451a1a");
+      grad.addColorStop(0.6, "#2c161b");
+      grad.addColorStop(1, "rgba(22, 38, 31, 0)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(720, 0, 960, 620);
+
+      ctx.beginPath();
+      ctx.arc(1200, 900, 230, 0, Math.PI * 2);
+      ctx.fillStyle = "#263040";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(245, 158, 11, 0.25)";
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.03)";
+      ctx.lineWidth = 1;
+      const startX = Math.floor(state.camera.x / 80) * 80;
+      const startY = Math.floor(state.camera.y / 80) * 80;
+      for (let x = startX; x < state.camera.x + vw + 80; x += 80) {
+        ctx.beginPath(); ctx.moveTo(x, state.camera.y); ctx.lineTo(x, state.camera.y + vh); ctx.stroke();
+      }
+      for (let y = startY; y < state.camera.y + vh + 80; y += 80) {
+        ctx.beginPath(); ctx.moveTo(state.camera.x, y); ctx.lineTo(state.camera.x + vw, y); ctx.stroke();
+      }
+
+      ctx.strokeStyle = "#f59e0b";
+      ctx.lineWidth = 6;
+      ctx.strokeRect(10, 10, WORLD_WIDTH - 20, WORLD_HEIGHT - 20);
+    }
+
+    function drawHealingFountain() {
+      const pulse = 36 + Math.sin(performance.now() * 0.004) * 5;
+      ctx.beginPath();
+      ctx.arc(1200, 900, pulse + 18, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(56, 189, 248, 0.14)";
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(1200, 900, 32, 0, Math.PI * 2);
+      ctx.fillStyle = "#0ea5e9";
+      ctx.fill();
+      ctx.strokeStyle = "#bae6fd";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      ctx.font = "bold 11px Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#bae6fd";
+      ctx.fillText("Healing Fountain", 1200, 855);
+    }
+
+    function drawMonster(m) {
+      ctx.beginPath();
+      ctx.ellipse(m.x, m.y + m.radius * 0.75, m.radius * 0.85, m.radius * 0.35, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(0,0,0,0.4)";
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, m.radius, 0, Math.PI * 2);
+      ctx.fillStyle = m.isBoss ? "rgba(239, 68, 68, 0.3)" : "rgba(15, 23, 42, 0.65)";
+      ctx.fill();
+      ctx.strokeStyle = m.color;
+      ctx.lineWidth = m.isBoss ? 3 : 2;
+      ctx.stroke();
+
+      ctx.font = ${m.isBoss ? 44 : 24}px sans-serif;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(m.emoji, m.x, m.y + 1);
+
+      const bw = m.isBoss ? 86 : 42;
+      const bh = m.isBoss ? 7 : 5;
+      const bx = m.x - bw / 2;
+      const by = m.y - m.radius - 14;
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+      ctx.fillStyle = m.isBoss ? "#ef4444" : "#f43f5e";
+      ctx.fillRect(bx, by, bw * Math.max(0, m.hp / m.maxHp), bh);
+
+      ctx.font = 600 ${m.isBoss ? 12 : 10}px Inter, sans-serif;
+      ctx.fillStyle = m.isBoss ? "#fca5a5" : "#e2e8f0";
+      ctx.fillText(m.name, m.x, by - 8);
+    }
+
+    function drawCharacter(ch, isLocal) {
+      const cls = CLASSES[ch.cls] || CLASSES.knight;
+      const angle = Number.isFinite(ch.angle) ? ch.angle : 0;
+
+      ctx.beginPath();
+      ctx.ellipse(ch.x, ch.y + 16, 15, 6, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(0,0,0,0.45)";
+      ctx.fill();
+
+      if (ch.swingTimer > 0) {
+        ctx.beginPath();
+        ctx.arc(ch.x, ch.y, 58, angle - 0.9, angle + 0.9);
+        ctx.strokeStyle = "rgba(251, 191, 36, 0.7)";
+        ctx.lineWidth = 8;
+        ctx.stroke();
+      }
+
+      ctx.beginPath();
+      ctx.arc(ch.x, ch.y, 18, 0, Math.PI * 2);
+      ctx.fillStyle = isLocal ? "#1e293b" : "#0f172a";
+      ctx.fill();
+      ctx.strokeStyle = cls.color;
+      ctx.lineWidth = isLocal ? 3 : 2;
+      ctx.stroke();
+
+      ctx.font = "20px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(cls.icon, ch.x, ch.y + 1);
+
+      const bw = 46;
+      const bx = ch.x - bw / 2;
+      const by = ch.y - 31;
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(bx - 1, by - 1, bw + 2, 6);
+      ctx.fillStyle = isLocal ? "#22c55e" : "#38bdf8";
+      ctx.fillRect(bx, by, bw * Math.max(0, Math.min(1, ch.hp / (ch.maxHp || 1))), 4);
+
+      ctx.font = "bold 11px Inter, sans-serif";
+      ctx.fillStyle = isLocal ? "#fde68a" : "#bae6fd";
+      ctx.fillText(${ch.name} (Lv.${ch.level || 1}), ch.x, by - 8);
+
+      if (ch.chatBubble) {
+        ctx.font = "11px Inter, sans-serif";
+        const msg = ch.chatBubble.slice(0, 26);
+        const tw = Math.min(180, ctx.measureText(msg).width + 16);
+        ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+        ctx.strokeStyle = "rgba(245, 158, 11, 0.5)";
+        ctx.lineWidth = 1;
+        drawRoundRect(ctx, ch.x - tw / 2, by - 36, tw, 20, 8);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillText(msg, ch.x, by - 25);
+      }
+    }
+
+    function drawMinimap(vw, vh) {
+      const mw = 120, mh = 90;
+      const mx = vw - mw - 12, my = 12;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+      ctx.strokeStyle = "rgba(245, 158, 11, 0.35)";
+      ctx.lineWidth = 1.5;
+      drawRoundRect(ctx, mx, my, mw, mh, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillRect(mx + (1200 / WORLD_WIDTH) * mw - 2, my + (900 / WORLD_HEIGHT) * mh - 2, 4, 4);
+
+      const boss = state.monsters.find(m => m.isBoss && m.alive);
+      if (boss) {
+        ctx.fillStyle = "#ef4444";
+        ctx.fillRect(mx + (boss.x / WORLD_WIDTH) * mw - 3, my + (boss.y / WORLD_HEIGHT) * mh - 3, 6, 6);
+      }
+
+      ctx.fillStyle = "#22d3ee";
+      state.remotePlayers.forEach(rp => {
+        ctx.fillRect(mx + (rp.x / WORLD_WIDTH) * mw - 2, my + (rp.y / WORLD_HEIGHT) * mh - 2, 4, 4);
+      });
+
+      ctx.fillStyle = "#facc15";
+      ctx.beginPath();
+      ctx.arc(mx + (state.player.x / WORLD_WIDTH) * mw, my + (state.player.y / WORLD_HEIGHT) * mh, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    /* ============================================================================
+       9. HUD UPDATES
+       ============================================================================ */
+    function updateHud() {
+      const p = state.player;
+      const cls = CLASSES[p.cls];
+      document.getElementById("hudClassBadge").textContent = cls.icon;
+      document.getElementById("hudName").textContent = p.name;
+      document.getElementById("hudLevel").textContent = Lv.${p.level};
+      document.getElementById("hudGold").textContent =🪙 ${p.gold}`;
+      document.getElementById("hudHpBar").style.width = ${Math.max(0, (p.hp / p.maxHp) * 100)}%;
+      document.getElementById("hudHpText").textContent = ${Math.ceil(p.hp)} / ${p.maxHp};
+      document.getElementById("hudMpBar").style.width = ${Math.max(0, (p.mp / p.maxMp) * 100)}%;
+      document.getElementById("hudXpBar").style.width = ${Math.min(100, (p.xp / p.nextXp) * 100)}%;
+      document.getElementById("potionCount").textContent = p.potions;
+
+      document.getElementById("statAtk").textContent = getEffectiveAtk();
+      document.getElementById("statDef").textContent = getEffectiveDef();
+      document.getElementById("statGear").textContent = Lv.${p.gearLevel};
+
+      const q = QUESTS[p.questIdx];
+      const qStr = ${q.title}: ${Math.min(p.questProgress, q.required)}/${q.required};
+      document.getElementById("hudQuestText").textContent = qStr;
+      document.getElementById("hudQuestMobile").textContent = qStr;
+
+      const totalPlayers = 1 + state.remotePlayers.size;
+      document.getElementById("playerCountBadge").textContent = totalPlayers;
+      const partyList = document.getElementById("partyList");
+      partyList.innerHTML = "";
+
+      const renderRow = (pl, badge) => {
+        const div = document.createElement("div");
+        div.className = "flex items-center justify-between bg-slate-800/80 px-2.5 py-1.5 rounded-xl border border-slate-700/70";
+        const iconSpan = document.createElement("span");
+        iconSpan.textContent = (CLASSES[pl.cls] || CLASSES.knight).icon;
+        const nameSpan = document.createElement("span");
+        nameSpan.className = "font-semibold text-slate-100 truncate";
+        nameSpan.textContent = pl.name;
+        const left = document.createElement("div");
+        left.className = "flex items-center gap-2 min-w-0";
+        left.append(iconSpan, nameSpan);
+
+        const right = document.createElement("span");
+        right.className = "text-[11px] text-amber-300 shrink-0";
+        right.textContent = Lv.${pl.level || 1} • ${badge};
+
+        div.append(left, right);
+        partyList.appendChild(div);
+      };
+      renderRow(p, state.mode === "p2p-host" ? "Host" : "You");
+      state.remotePlayers.forEach(rp => renderRow(rp, "Ally"));
+    }
+
+    function updateHudCooldowns() {
+      const p = state.player;
+      const skillEl = document.getElementById("skillCdOverlay");
+      if (p.skillCd > 0) {
+        skillEl.classList.remove("hidden");
+        skillEl.textContent = p.skillCd.toFixed(1) + "s";
+      } else {
+        skillEl.classList.add("hidden");
+      }
+      const dashEl = document.getElementById("dashCdOverlay");
+      if (p.dashCd > 0) {
+        dashEl.classList.remove("hidden");
+        dashEl.textContent = p.dashCd.toFixed(1) + "s";
+      } else {
+        dashEl.classList.add("hidden");
+      }
+    }
+
+    /* ============================================================================
+       10. MULTIPLAYER ENGINE: PEERJS (NETLIFY DROP READY)
+       ============================================================================ */
+    function cleanupNetwork() {
+      if (net.peer) {
+        try { net.peer.destroy(); } catch (_) {}
+        net.peer = null;
+      }
+      net.connections.clear();
+      net.hostConn = null;
+      if (net.fb.unsubPlayers) { net.fb.unsubPlayers(); net.fb.unsubPlayers = null; }
+      if (net.fb.unsubChat) { net.fb.unsubChat(); net.fb.unsubChat = null; }
+      state.remotePlayers.clear();
+      document.getElementById("btnCopyInvite").classList.add("hidden");
+      document.getElementById("myUserIdBox").classList.add("hidden");
+    }
+
+    function setConnectionBadge(label, dotColor = "bg-emerald-400") {
+      document.getElementById("connLabel").textContent = label;
+      document.getElementById("connDot").className = w-2 h-2 rounded-full ${dotColor};
+    }
+
+    function startHostRealm() {
+      if (typeof Peer === "undefined") {
+        showToast("Multiplayer library failed to load. Starting Solo mode.", "bg-rose-900 border-rose-400 text-rose-100");
+        startSoloRealm();
+        return;
+      }
+      cleanupNetwork();
+      populateMonsters();
+      initPlayerCharacter();
+      const shortCode = Math.random().toString(36).substring(2, 7).toUpperCase();
+      const statusEl = document.getElementById("lobbyStatus");
+      statusEl.classList.remove("hidden");
+      statusEl.textContent = "Opening Online Realm...";
+
+      try {
+        const peer = new Peer(PEER_PREFIX + shortCode, PEER_CONFIG);
+        net.peer = peer;
+
+        peer.on("open", () => {
+          state.mode = "p2p-host";
+          state.roomCode = shortCode;
+          state.player.id = "host-" + shortCode;
+          state.started = true;
+          document.getElementById("lobbyModal").classList.add("hidden");
+          statusEl.classList.add("hidden");
+
+          document.getElementById("roomCodeChip").textContent = Room: ${shortCode};
+          document.getElementById("btnCopyInvite").classList.remove("hidden");
+          setConnectionBadge(Host (${shortCode}), "bg-amber-400 animate-pulse");
+          appendChatMessage("Realm", Online Realm hosted! Share code ${shortCode} with friends., true);
+          showToast(Realm Hosted! Code: ${shortCode}, "bg-emerald-900 border-emerald-400 text-emerald-100");
+          updateHud();
+        });
+
+        peer.on("connection", conn => {
+          conn.on("data", data => handleHostIncomingData(conn, data));
+          conn.on("close", () => {
+            net.connections.delete(conn.peer);
+            state.remotePlayers.delete(conn.peer);
+            appendChatMessage("Realm", "An adventurer left the realm.", true);
+            updateHud();
+          });
+        });
+
+        peer.on("error", err => {
+          console.warn("Peer host error:", err);
+          statusEl.textContent = "Could not connect to P2P signaling. Try again or play Solo.";
+        });
+      } catch (_) {
+        statusEl.textContent = "WebRTC unavailable in this browser.";
+      }
+    }
+
+    function handleHostIncomingData(conn, data) {
+      if (!data || !data.type) return;
+      if (data.type === "hello") {
+        net.connections.set(conn.peer, conn);
+        const pl = data.player;
+        state.remotePlayers.set(conn.peer, {
+          ...pl,
+          id: conn.peer,
+          angle: pl.angle || 0,
+          swingTimer: 0,
+          tx: pl.x,
+          ty: pl.y,
+          lastSeen: Date.now()
+        });
+        appendChatMessage("Realm", ${pl.name} joined the realm!, true);
+        broadcastToPeers({ type: "chat", sender: "Realm", text: ${pl.name} joined the realm!, isSystem: true });
+        updateHud();
+      } else if (data.type === "state") {
+        const rp = state.remotePlayers.get(conn.peer);
+        if (rp) {
+          rp.tx = data.x; rp.ty = data.y; rp.angle = data.angle || 0;
+          rp.hp = data.hp; rp.maxHp = data.maxHp; rp.level = data.level;
+          rp.cls = data.cls; rp.name = data.name; rp.swingTimer = data.swingTimer || 0;
+          rp.lastSeen = Date.now();
+        }
+      } else if (data.type === "hitMonster") {
+        const m = state.monsters.find(mon => mon.id === data.monsterId);
+        if (m) applyMonsterDamageAuthoritative(m, data.dmg, conn.peer);
+      } else if (data.type === "pickupLoot") {
+        const idx = state.lootDrops.findIndex(l => l.id === data.lootId);
+        if (idx !== -1) state.lootDrops.splice(idx, 1);
+      } else if (data.type === "projectile") {
+        state.projectiles.push(data.proj);
+        broadcastToPeers(data, conn.peer);
+      } else if (data.type === "partyHeal") {
+        applyPartyHealEffect(data);
+        broadcastToPeers(data, conn.peer);
+      } else if (data.type === "chat") {
+        appendChatMessage(data.sender, data.text);
+        const rp = state.remotePlayers.get(conn.peer);
+        if (rp) { rp.chatBubble = data.text; rp.chatTimer = 4.0; }
+        broadcastToPeers(data, conn.peer);
+      }
+    }
+
+    function broadcastToPeers(payload, excludePeerId = null) {
+      net.connections.forEach((conn, id) => {
+        if (id !== excludePeerId && conn.open) {
+          try { conn.send(payload); } catch (_) {}
+        }
+      });
+    }
+
+    function startJoinRealm() {
+      const code = document.getElementById("inputRoomCode").value.trim().toUpperCase();
+      const statusEl = document.getElementById("lobbyStatus");
+      if (!code || code.length < 3) {
+        statusEl.classList.remove("hidden");
+        statusEl.textContent = "Please enter a valid Room Code.";
+        return;
+      }
+      if (typeof Peer === "undefined") {
+        statusEl.classList.remove("hidden");
+        statusEl.textContent = "Multiplayer library unavailable.";
+        return;
+      }
+
+      cleanupNetwork();
+      populateMonsters();
+      initPlayerCharacter();
+      statusEl.classList.remove("hidden");
+      statusEl.textContent = Connecting to Realm ${code}...;
+
+      try {
+        const peer = new Peer(PEER_CONFIG);
+        net.peer = peer;
+
+        peer.on("open", myPeerId => {
+          state.player.id = myPeerId;
+          const conn = peer.connect(PEER_PREFIX + code, { reliable: true });
+          net.hostConn = conn;
+
+          const timeout = setTimeout(() => {
+            if (!state.started) {
+              statusEl.textContent = Room ${code} not found or offline. Check code or Host a new one.;
+            }
+          }, 8000);
+
+          conn.on("open", () => {
+            clearTimeout(timeout);
+            state.mode = "p2p-guest";
+            state.roomCode = code;
+            state.started = true;
+            document.getElementById("lobbyModal").classList.add("hidden");
+            statusEl.classList.add("hidden");
+
+            document.getElementById("roomCodeChip").textContent = Room: ${code};
+            document.getElementById("btnCopyInvite").classList.remove("hidden");
+            setConnectionBadge(Connected (${code}), "bg-emerald-400 animate-pulse");
+
+            conn.send({
+              type: "hello",
+              player: {
+                name: state.player.name, cls: state.player.cls,
+                x: state.player.x, y: state.player.y, angle: state.player.angle,
+                hp: state.player.hp, maxHp: state.player.maxHp, level: state.player.level
+              }
+            });
+            showToast(Joined Realm ${code}!, "bg-emerald-900 border-emerald-400 text-emerald-100");
+            updateHud();
+          });
+
+          conn.on("data", data => handleGuestIncomingData(data));
+          conn.on("close", () => {
+            if (state.mode === "p2p-guest") {
+              state.mode = "solo";
+              state.remotePlayers.clear();
+              setConnectionBadge("Solo (Host Left)", "bg-slate-400");
+              showToast("Host disconnected — switched to Solo Realm.", "bg-amber-900 border-amber-400 text-amber-100");
+              updateHud();
+            }
+          });
+        });
+
+        peer.on("error", () => {
+          statusEl.textContent = Could not connect to Room ${code}.;
+        });
+      } catch (_) {
+        statusEl.textContent = "WebRTC connection failed.";
+      }
+    }
+
+    function handleGuestIncomingData(data) {
+      if (!data || !data.type) return;
+      if (data.type === "snapshot") {
+        data.monsters.forEach(hm => {
+          const localM = state.monsters.find(m => m.id === hm.id);
+          if (localM) {
+            localM.x = hm.x; localM.y = hm.y; localM.hp = hm.hp; localM.alive = hm.alive;
+          }
+        });
+        state.lootDrops = data.lootDrops || [];
+
+        const seen = new Set();
+        data.players.forEach(pl => {
+          if (pl.id === state.player.id) return;
+          seen.add(pl.id);
+          const existing = state.remotePlayers.get(pl.id);
+          if (existing) {
+            existing.tx = pl.x; existing.ty = pl.y; existing.angle = pl.angle || 0;
+            existing.hp = pl.hp; existing.maxHp = pl.maxHp; existing.level = pl.level;
+            existing.cls = pl.cls; existing.name = pl.name; existing.swingTimer = pl.swingTimer || 0;
+          } else {
+            state.remotePlayers.set(pl.id, { ...pl, angle: pl.angle || 0, swingTimer: pl.swingTimer || 0, tx: pl.x, ty: pl.y });
+          }
+        });
+        state.remotePlayers.forEach((_, id) => { if (!seen.has(id)) state.remotePlayers.delete(id); });
+        updateHud();
+      } else if (data.type === "monsterKilled") {
+        if (data.killerId === state.player.id) {
+          grantXpAndGold(data.xp, data.gold, data.monsterType);
+        } else {
+          grantXpAndGold(Math.ceil(data.xp * 0.5), Math.ceil(data.gold * 0.5), data.monsterType);
+        }
+      } else if (data.type === "projectile") {
+        state.projectiles.push(data.proj);
+      } else if (data.type === "partyHeal") {
+        applyPartyHealEffect(data);
+      } else if (data.type === "chat") {
+        appendChatMessage(data.sender, data.text, data.isSystem);
+        state.remotePlayers.forEach(rp => {
+          if (rp.name === data.sender) { rp.chatBubble = data.text; rp.chatTimer = 4.0; }
+        });
+      }
+    }
+
+    function applyPartyHealEffect(data) {
+      const d = Math.hypot(state.player.x - data.x, state.player.y - data.y);
+      spawnParticles(data.x, data.y, "#4ade80", 16, 130);
+      if (d <= 220) {
+        state.player.hp = Math.min(state.player.maxHp, state.player.hp + data.amount);
+        spawnFloatingText(state.player.x, state.player.y - 26, +${data.amount} HP, "#4ade80", 14);
+        updateHud();
+      }
+    }
+
+    function broadcastEvent(payload) {
+      if (state.mode === "p2p-host") {
+        broadcastToPeers(payload);
+      } else if (state.mode === "p2p-guest" && net.hostConn && net.hostConn.open) {
+        net.hostConn.send(payload);
+      }
+    }
+
+    // Optional Cloud Mode: lazily loads Firebase only if __firebase_config is injected
+    async function initCloudIfAvailable() {
+      if (typeof __firebase_config === "undefined" || !__firebase_config) return;
+      try {
+        const [{ initializeApp }, { getAuth, signInAnonymously, signInWithCustomToken }, fs] = await Promise.all([
+          import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js"),
+          import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js"),
+          import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js")
+        ]);
+        const cfg = JSON.parse(__firebase_config);
+        net.fb.api = fs;
+        net.fb.app = initializeApp(cfg);
+        net.fb.auth = getAuth(net.fb.app);
+        net.fb.db = fs.getFirestore(net.fb.app);
+
+        if (typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
+          await signInWithCustomToken(net.fb.auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(net.fb.auth);
+        }
+        net.fb.user = net.fb.auth.currentUser;
+        if (net.fb.user) {
+          net.fb.available = true;
+          document.getElementById("btnJoinCloud").classList.remove("hidden");
+        }
+      } catch (err) {
+        console.warn("Cloud realm unavailable:", err);
+      }
+    }
+
+    function startCloudRealm() {
+      if (!net.fb.available || !net.fb.user || !net.fb.api) return;
+      const { collection, onSnapshot } = net.fb.api;
+      cleanupNetwork();
+      populateMonsters();
+      initPlayerCharacter();
+      state.mode = "cloud";
+      state.player.id = net.fb.user.uid;
+      state.started = true;
+      document.getElementById("lobbyModal").classList.add("hidden");
+
+      document.getElementById("myUserIdBox").classList.remove("hidden");
+      document.getElementById("myFullUserId").textContent = net.fb.user.uid;
+      setConnectionBadge("Global Cloud Realm", "bg-indigo-400 animate-pulse");
+
+      const playersCol = collection(net.fb.db, "artifacts", net.fb.appId, "public", "data", "emberfall_players");
+      net.fb.unsubPlayers = onSnapshot(playersCol, snap => {
+        const now = Date.now();
+        const activeIds = new Set();
+        snap.forEach(docSnap => {
+          const d = docSnap.data();
+          if (docSnap.id === net.fb.user.uid) return;
+          if (now - (d.updatedAt || 0) > 25000) return;
+          activeIds.add(docSnap.id);
+          const ex = state.remotePlayers.get(docSnap.id);
+          if (ex) {
+            ex.tx = d.x; ex.ty = d.y; ex.hp = d.hp; ex.maxHp = d.maxHp;
+            ex.level = d.level; ex.cls = d.cls; ex.name = d.name;
+          } else {
+            state.remotePlayers.set(docSnap.id, { ...d, id: docSnap.id, angle: 0, swingTimer: 0, tx: d.x, ty: d.y });
+          }
+        });
+        state.remotePlayers.forEach((_, id) => { if (!activeIds.has(id)) state.remotePlayers.delete(id); });
+        updateHud();
+      }, err => console.error("Cloud players listener error:", err));
+
+      const chatCol = collection(net.fb.db, "artifacts", net.fb.appId, "public", "data", "emberfall_chat");
+      let firstLoad = true;
+      net.fb.unsubChat = onSnapshot(chatCol, snap => {
+        const msgs = [];
+        snap.forEach(d => msgs.push({ id: d.id, ...d.data() }));
+        msgs.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+        if (firstLoad) {
+          firstLoad = false;
+          msgs.slice(-10).forEach(m => appendChatMessage(m.sender, m.text));
+        } else if (msgs.length > 0) {
+          const last = msgs[msgs.length - 1];
+          if (last.uid !== net.fb.user.uid) appendChatMessage(last.sender, last.text);
+        }
+      }, err => console.error("Cloud chat listener error:", err));
+
+      showToast("Entered Global Cloud Realm!", "bg-indigo-900 border-indigo-400 text-indigo-100");
+      updateHud();
+    }
+
+    function startSoloRealm() {
+      cleanupNetwork();
+      populateMonsters();
+      initPlayerCharacter();
+      state.mode = "solo";
+      state.started = true;
+      document.getElementById("lobbyModal").classList.add("hidden");
+      setConnectionBadge("Solo Realm", "bg-slate-400");
+      showToast("Entered Solo Realm!", "bg-slate-800 border-amber-400 text-amber-200");
+      updateHud();
+    }
+
+    function syncMultiplayerTick() {
+      const p = state.player;
+      if (state.mode === "p2p-host") {
+        const playersArr = [{
+          id: p.id, name: p.name, cls: p.cls, x: Math.round(p.x), y: Math.round(p.y),
+          angle: p.angle, hp: Math.round(p.hp), maxHp: p.maxHp, level: p.level, swingTimer: p.swingTimer
+        }];
+        state.remotePlayers.forEach(rp => {
+          playersArr.push({
+            id: rp.id, name: rp.name, cls: rp.cls, x: Math.round(rp.tx), y: Math.round(rp.ty),
+            angle: rp.angle, hp: Math.round(rp.hp), maxHp: rp.maxHp, level: rp.level, swingTimer: rp.swingTimer
+          });
+        });
+        broadcastToPeers({
+          type: "snapshot",
+          players: playersArr,
+          monsters: state.monsters.map(m => ({ id: m.id, x: Math.round(m.x), y: Math.round(m.y), hp: m.hp, alive: m.alive })),
+          lootDrops: state.lootDrops
+        });
+      } else if (state.mode === "p2p-guest" && net.hostConn && net.hostConn.open) {
+        net.hostConn.send({
+          type: "state",
+          x: Math.round(p.x), y: Math.round(p.y), angle: p.angle,
+          hp: Math.round(p.hp), maxHp: p.maxHp, level: p.level,
+          cls: p.cls, name: p.name, swingTimer: p.swingTimer
+        });
+      } else if (state.mode === "cloud" && net.fb.user && net.fb.api) {
+        if (Math.random() < 0.16) {
+          const { doc, setDoc } = net.fb.api;
+          const ref = doc(net.fb.db, "artifacts", net.fb.appId, "public", "data", "emberfall_players", net.fb.user.uid);
+          setDoc(ref, {
+            name: p.name, cls: p.cls, x: Math.round(p.x), y: Math.round(p.y),
+            hp: Math.round(p.hp), maxHp: p.maxHp, level: p.level, updatedAt: Date.now()
+          }).catch(() => {});
+        }
+      }
+    }
+
+    /* ============================================================================
+       11. INPUT, RESPONSIVE CANVAS & EVENT LISTENERS
+       ============================================================================ */
+    function resizeCanvas() {
+      const wrapper = document.getElementById("canvasWrapper");
+      const rect = wrapper.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      render();
+    }
+
+    function setupUIListeners() {
+      document.querySelectorAll(".class-card").forEach(card => {
+        card.addEventListener("click", () => {
+          document.querySelectorAll(".class-card").forEach(c => {
+            c.classList.remove("border-2", "border-amber-400", "bg-slate-800/90");
+            c.classList.add("border", "border-slate-700", "bg-slate-800/70");
+          });
+          card.classList.remove("border", "border-slate-700", "bg-slate-800/70");
+          card.classList.add("border-2", "border-amber-400", "bg-slate-800/90");
+          state.selectedClass = card.dataset.class;
+        });
+      });
+
+      document.getElementById("btnHostOnline").addEventListener("click", () => { soundEngine.init(); startHostRealm(); });
+      document.getElementById("btnJoinOnline").addEventListener("click", () => { soundEngine.init(); startJoinRealm(); });
+      document.getElementById("btnPlaySolo").addEventListener("click", () => { soundEngine.init(); startSoloRealm(); });
+      document.getElementById("btnJoinCloud").addEventListener("click", () => { soundEngine.init(); startCloudRealm(); });
+      document.getElementById("btnResumeGame").addEventListener("click", () => {
+        document.getElementById("lobbyModal").classList.add("hidden");
+      });
+      document.getElementById("btnLobby").addEventListener("click", () => {
+        document.getElementById("lobbyModal").classList.remove("hidden");
+      });
+
+      document.getElementById("btnCopyInvite").addEventListener("click", async () => {
+        const base = window.location.origin + window.location.pathname;
+        const url = ${base}?room=${state.roomCode};
+        const ok = await copyTextToClipboard(url);
+        showToast(ok ? Invite link copied! (Code: ${state.roomCode}) : Room Code: ${state.roomCode}, "bg-emerald-900 border-emerald-400 text-emerald-100");
+      });
+
+      document.getElementById("btnChatToggle").addEventListener("click", () => {
+        document.getElementById("chatDrawer").classList.toggle("hidden");
+      });
+      document.getElementById("btnCloseChat").addEventListener("click", () => {
+        document.getElementById("chatDrawer").classList.add("hidden");
+        document.getElementById("chatInput").blur();
+      });
+      document.getElementById("btnParty").addEventListener("click", () => {
+        document.getElementById("partyDrawer").classList.toggle("hidden");
+      });
+      document.getElementById("btnCloseParty").addEventListener("click", () => {
+        document.getElementById("partyDrawer").classList.add("hidden");
+      });
+      document.getElementById("btnMute").addEventListener("click", () => {
+        soundEngine.init();
+        soundEngine.muted = !soundEngine.muted;
+        document.getElementById("btnMute").textContent = soundEngine.muted ? "🔇" : "🔊";
+      });
+
+      document.getElementById("chatForm").addEventListener("submit", e => {
+        e.preventDefault();
+        const inp = document.getElementById("chatInput");
+        const text = inp.value.trim();
+        if (!text) return;
+        inp.value = "";
+        inp.blur();
+        state.player.chatBubble = text;
+        state.player.chatTimer = 4.0;
+        appendChatMessage(state.player.name, text);
+
+        if (state.mode === "p2p-host" || state.mode === "p2p-guest") {
+          broadcastEvent({ type: "chat", sender: state.player.name, text });
+        } else if (state.mode === "cloud" && net.fb.user && net.fb.api) {
+          const { collection, addDoc } = net.fb.api;
+          const chatCol = collection(net.fb.db, "artifacts", net.fb.appId, "public", "data", "emberfall_chat");
+          addDoc(chatCol, { uid: net.fb.user.uid, sender: state.player.name, text, ts: Date.now() }).catch(() => {});
+        }
+      });
+
+      document.getElementById("btnAttack").addEventListener("click", () => { soundEngine.init(); performBasicAttack(); });
+      document.getElementById("btnSkill").addEventListener("click", () => { soundEngine.init(); performSkill(); });
+      document.getElementById("btnDash").addEventListener("click", () => { soundEngine.init(); performDash(); });
+      document.getElementById("btnPotion").addEventListener("click", () => { soundEngine.init(); usePotion(); });
+
+      window.addEventListener("keydown", e => {
+        const tag = document.activeElement ? document.activeElement.tagName : "";
+        if (tag === "INPUT" || tag === "TEXTAREA") {
+          if (e.key === "Escape") document.activeElement.blur();
+          return;
+        }
+        soundEngine.init();
+        state.keys[e.code] = true;
+        if (e.code === "Space") { e.preventDefault(); performBasicAttack(); }
+        if (e.code === "KeyE") performSkill();
+        if (e.code === "KeyQ") usePotion();
+        if (e.code === "ShiftLeft" || e.code === "ShiftRight") performDash();
+        if (e.code === "Enter") {
+          document.getElementById("chatDrawer").classList.remove("hidden");
+          document.getElementById("chatInput").focus();
+        }
+      });
+      window.addEventListener("keyup", e => { state.keys[e.code] = false; });
+
+      canvas.addEventListener("mousemove", e => {
+        const rect = canvas.getBoundingClientRect();
+        state.mouse.x = e.clientX - rect.left;
+        state.mouse.y = e.clientY - rect.top;
+      });
+      canvas.addEventListener("mousedown", e => {
+        soundEngine.init();
+        if (e.button === 0) state.mouse.down = true;
+        if (e.button === 2) performSkill();
+      });
+      window.addEventListener("mouseup", () => { state.mouse.down = false; });
+      canvas.addEventListener("contextmenu", e => e.preventDefault());
+
+      const joyZone = document.getElementById("joystickZone");
+      const joyKnob = document.getElementById("joystickKnob");
+      const handleJoyMove = (cx, cy) => {
+        const rect = joyZone.getBoundingClientRect();
+        const centerX = rect.left + rect.width / 2;
+        const centerY = rect.top + rect.height / 2;
+        let dx = cx - centerX;
+        let dy = cy - centerY;
+        const maxR = rect.width / 2 - 14;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxR) {
+          dx = (dx / dist) * maxR;
+          dy = (dy / dist) * maxR;
+        }
+        joyKnob.style.transform = translate(${dx}px, ${dy}px);
+        state.joystick.dx = dx / maxR;
+        state.joystick.dy = dy / maxR;
+      };
+      joyZone.addEventListener("touchstart", e => {
+        soundEngine.init();
+        e.preventDefault();
+        state.joystick.active = true;
+        handleJoyMove(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: false });
+      joyZone.addEventListener("touchmove", e => {
+        e.preventDefault();
+        if (state.joystick.active) handleJoyMove(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: false });
+      const endJoy = () => {
+        state.joystick.active = false;
+        state.joystick.dx = 0;
+        state.joystick.dy = 0;
+        joyKnob.style.transform = "translate(0px, 0px)";
+      };
+      joyZone.addEventListener("touchend", endJoy);
+      joyZone.addEventListener("touchcancel", endJoy);
+
+      window.addEventListener("resize", resizeCanvas);
+      window.addEventListener("beforeunload", () => {
+        if (state.mode === "cloud" && net.fb.user && net.fb.api) {
+          const { doc, deleteDoc } = net.fb.api;
+          deleteDoc(doc(net.fb.db, "artifacts", net.fb.appId, "public", "data", "emberfall_players", net.fb.user.uid)).catch(() => {});
+        }
+      });
+    }
+
+    /* ============================================================================
+       12. MAIN ANIMATION LOOP & ENTRYPOINT
+       ============================================================================ */
+    function gameLoop(now) {
+      if (!state.lastTime) state.lastTime = now;
+      const dt = Math.min((now - state.lastTime) / 1000, 0.05);
+      state.lastTime = now;
+
+      update(dt);
+      render();
+      requestAnimationFrame(gameLoop);
+    }
+
+    let booted = false;
+    async function boot() {
+      if (booted) return;
+      booted = true;
+
+      initWorldEnvironment();
+      populateMonsters();
+      setupUIListeners();
+      resizeCanvas();
+
+      const params = new URLSearchParams(window.location.search);
+      const roomParam = params.get("room");
+      if (roomParam) {
+        document.getElementById("inputRoomCode").value = roomParam.toUpperCase();
+        document.getElementById("inviteBanner").classList.remove("hidden");
+      }
+
+      requestAnimationFrame(gameLoop);
+      await initCloudIfAvailable();
+    }
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", boot);
+    } else {
+      boot();
+    }
+  </script>
 </body>
 </html>
