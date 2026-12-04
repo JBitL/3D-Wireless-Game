@@ -1,0 +1,1651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AeroCube 3D: P2P Multiplayer Arena</title>
+    <!-- Tailwind CSS for responsive, sleek HUD and Lobby UI -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js for 3D Rendering -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- PeerJS for serverless WebRTC P2P connections across iPad, Mobile & Desktop -->
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800;900&family=JetBrains+Mono:wght@600;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #0b0f19;
+            font-family: 'Outfit', sans-serif;
+            touch-action: none;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            position: fixed;
+            inset: 0;
+            z-index: 1;
+        }
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* Glassmorphism Panels */
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.78);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.65);
+        }
+        .glass-pill {
+            background: rgba(15, 23, 42, 0.72);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+        }
+        /* Virtual Joystick Styling */
+        #joystick-zone {
+            position: fixed;
+            bottom: 24px;
+            left: 24px;
+            width: 140px;
+            height: 140px;
+            border-radius: 9999px;
+            background: radial-gradient(circle, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.02) 70%);
+            border: 2px solid rgba(255, 255, 255, 0.18);
+            z-index: 30;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.3);
+        }
+        #joystick-knob {
+            width: 58px;
+            height: 58px;
+            border-radius: 9999px;
+            background: linear-gradient(135deg, #38bdf8, #818cf8);
+            box-shadow: 0 8px 20px rgba(56, 189, 248, 0.5), inset 0 2px 4px rgba(255,255,255,0.6);
+            transform: translate3d(0px, 0px, 0px);
+            transition: transform 0.05s linear;
+            pointer-events: none;
+        }
+        /* Action Buttons for Touch */
+        .action-btn {
+            border-radius: 9999px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            letter-spacing: 0.05em;
+            transition: transform 0.08s ease, box-shadow 0.08s ease;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45), inset 0 2px 4px rgba(255, 255, 255, 0.45);
+        }
+        .action-btn:active, .action-btn.pressed {
+            transform: scale(0.92);
+        }
+        /* Custom Scrollbar for Scoreboard */
+        ::-webkit-scrollbar {
+            width: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="text-slate-100">
+
+    <!-- 3D WebGL Canvas Container -->
+    <div id="canvas-container"></div>
+
+    <!-- Notification Toast Banner (Replaces alert()) -->
+    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-full max-w-md px-4"></div>
+
+    <!-- ==================== LOBBY / MAIN MENU OVERLAY ==================== -->
+    <div id="lobby-overlay" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm transition-opacity duration-300">
+        <div class="glass-panel rounded-3xl w-full max-w-lg p-6 sm:p-8 flex flex-col gap-6 relative overflow-hidden">
+            <!-- Decorative Glow -->
+            <div class="absolute -top-24 -right-24 w-48 h-48 bg-sky-500/20 rounded-full blur-3xl pointer-events-none"></div>
+            <div class="absolute -bottom-24 -left-24 w-48 h-48 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none"></div>
+
+            <!-- Header -->
+            <div class="text-center space-y-1.5">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-300 text-xs font-bold tracking-wider uppercase">
+                    <span class="w-2 h-2 rounded-full bg-sky-400 animate-ping"></span>
+                    WebRTC P2P Instant Host
+                </div>
+                <h1 class="text-3xl sm:text-4xl font-black tracking-tight bg-gradient-to-r from-white via-sky-200 to-indigo-300 bg-clip-text text-transparent">
+                    AEROCUBE 3D
+                </h1>
+                <p class="text-slate-400 text-sm">
+                    Turn your iPad into a live 3D game server. Share your 4-character code so friends can join immediately!
+                </p>
+            </div>
+
+            <!-- Player Customization (Name & Bot Color) -->
+            <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 space-y-3">
+                <div class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+                    <div class="flex-1">
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Your Pilot Name</label>
+                        <input id="player-name-input" type="text" maxlength="12" placeholder="Pilot"
+                            class="w-full bg-slate-950/80 border border-slate-700 focus:border-sky-400 rounded-xl px-3.5 py-2 text-sm font-semibold text-white outline-none transition" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Bot Color</label>
+                        <div id="color-picker" class="flex items-center gap-2 py-1">
+                            <!-- Populated via JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Primary Actions: HOST vs JOIN -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <!-- HOST ROOM CARD -->
+                <div class="bg-gradient-to-b from-sky-500/15 to-indigo-600/10 border border-sky-400/30 rounded-2xl p-4 flex flex-col justify-between gap-3">
+                    <div>
+                        <div class="flex items-center gap-2 text-sky-300 font-extrabold text-base">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M12 5l7 7-7 7"/></svg>
+                            HOST ON THIS DEVICE
+                        </div>
+                        <p class="text-xs text-slate-300/80 mt-1 leading-relaxed">
+                            Creates a 4-character room code & runs the authoritative arena on your iPad/browser.
+                        </p>
+                    </div>
+                    <button id="btn-host" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-500 hover:from-sky-400 hover:to-indigo-400 active:scale-[0.98] text-white font-extrabold text-sm tracking-wide shadow-lg shadow-sky-500/25 transition cursor-pointer">
+                        HOST ROOM
+                    </button>
+                </div>
+
+                <!-- JOIN ROOM CARD -->
+                <div class="bg-slate-900/70 border border-slate-700/80 rounded-2xl p-4 flex flex-col justify-between gap-3">
+                    <div>
+                        <div class="flex items-center gap-2 text-emerald-300 font-extrabold text-base">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg>
+                            JOIN A HOST
+                        </div>
+                        <p class="text-xs text-slate-400 mt-1">
+                            Enter the 4-character code shown on the host's screen:
+                        </p>
+                    </div>
+                    <div class="flex gap-2">
+                        <input id="join-code-input" type="text" maxlength="4" placeholder="A7K9" autocapitalize="characters" autocomplete="off"
+                            class="mono w-24 text-center uppercase bg-slate-950 border border-slate-700 focus:border-emerald-400 rounded-xl px-2 py-2.5 text-base font-extrabold tracking-widest text-emerald-300 outline-none transition" />
+                        <button id="btn-join" class="flex-1 py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-slate-950 font-extrabold text-sm tracking-wide shadow-lg shadow-emerald-500/20 transition cursor-pointer">
+                            JOIN
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Solo / Offline Sandbox Option -->
+            <div class="pt-1 border-t border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-3">
+                <span class="text-xs text-slate-400 text-center sm:text-left">
+                    Want to practice jumping & controls right away?
+                </span>
+                <button id="btn-solo" class="w-full sm:w-auto py-2 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs tracking-wider uppercase transition cursor-pointer">
+                    Solo / Offline Test
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== IN-GAME HUD OVERLAY ==================== -->
+    <div id="hud-overlay" class="hidden fixed inset-0 z-20 pointer-events-none">
+        
+        <!-- Top Bar: Room Code Badge + Network Status + Leave Button -->
+        <div class="p-3 sm:p-5 flex flex-wrap items-start justify-between gap-3">
+            
+            <!-- Left: Room Code & Share Pill -->
+            <div class="flex items-center gap-2 pointer-events-auto">
+                <div id="room-badge" class="glass-pill rounded-2xl px-3.5 py-2 flex items-center gap-3">
+                    <div>
+                        <div class="text-[10px] font-bold uppercase tracking-widest text-slate-400" id="role-label">HOSTING ROOM</div>
+                        <div class="flex items-center gap-2">
+                            <span id="hud-room-code" class="mono text-xl sm:text-2xl font-extrabold tracking-widest text-sky-400">----</span>
+                            <button id="btn-copy-code" title="Copy Room Code" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 active:scale-95 text-slate-200 transition cursor-pointer">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="h-8 w-[1px] bg-white/10"></div>
+                    <div class="text-xs">
+                        <div class="flex items-center gap-1.5 font-bold text-emerald-400" id="net-status-text">
+                            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" id="net-status-dot"></span>
+                            Online
+                        </div>
+                        <div class="text-slate-400 mono text-[11px]" id="net-metrics">1 Player • Host</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right: Live Scoreboard & Exit -->
+            <div class="flex items-start gap-2 pointer-events-auto">
+                <!-- Scoreboard Panel -->
+                <div class="glass-pill rounded-2xl px-3.5 py-2.5 min-w-[165px] sm:min-w-[200px]">
+                    <div class="flex items-center justify-between border-b border-white/10 pb-1.5 mb-1.5">
+                        <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-300">Crystals</span>
+                        <span class="text-[10px] font-bold text-amber-300">FIRST TO 15</span>
+                    </div>
+                    <div id="scoreboard-list" class="space-y-1 max-h-28 overflow-y-auto text-xs">
+                        <!-- Dynamically populated player rows -->
+                    </div>
+                </div>
+
+                <!-- Leave / Menu Button -->
+                <button id="btn-leave" class="glass-pill hover:bg-rose-500/20 border-rose-500/30 text-rose-300 rounded-2xl p-3 transition cursor-pointer" title="Leave Arena">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Subtle Controls Hint (Desktop / iPad) -->
+        <div class="hidden sm:flex fixed bottom-5 left-1/2 -translate-x-1/2 glass-pill rounded-full px-4 py-1.5 text-[11px] font-semibold text-slate-300 gap-4 items-center">
+            <span><strong class="text-white">WASD / Stick</strong> Move</span>
+            <span class="text-slate-600">•</span>
+            <span><strong class="text-white">SPACE / Jump</strong> Double-Jump</span>
+            <span class="text-slate-600">•</span>
+            <span><strong class="text-white">SHIFT / Dash</strong> Boost</span>
+            <span class="text-slate-600">•</span>
+            <span><strong class="text-white">Drag Screen</strong> Orbit Camera</span>
+        </div>
+
+        <!-- ==================== TOUCH CONTROLS (iPad / Mobile + Always Accessible) ==================== -->
+        <!-- Virtual Analog Joystick (Bottom Left) -->
+        <div id="joystick-zone" class="pointer-events-auto">
+            <div id="joystick-knob"></div>
+        </div>
+
+        <!-- Action Buttons: Dash + Jump (Bottom Right) -->
+        <div class="fixed bottom-6 right-6 z-30 flex items-end gap-3.5 pointer-events-auto">
+            <button id="btn-touch-dash" class="action-btn w-16 h-16 bg-gradient-to-br from-amber-400 to-orange-500 text-slate-950 text-xs">
+                <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                DASH
+            </button>
+            <button id="btn-touch-jump" class="action-btn w-20 h-20 bg-gradient-to-br from-sky-400 to-indigo-500 text-white text-sm">
+                <svg class="w-6 h-6 mb-0.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"/></svg>
+                JUMP
+            </button>
+        </div>
+    </div>
+
+    <script>
+    /**
+     * ============================================================================
+     * AEROCUBE 3D - AUTHORITATIVE P2P MULTIPLAYER ARENA (Three.js + PeerJS)
+     * ============================================================================
+     * Architecture:
+     * 1. Host Mode (iPad / Desktop):
+     *    - Opens a PeerJS instance with ID `jal3d-<4-CHAR-CODE>`.
+     *    - Runs the authoritative 60Hz physics simulation, platform collision,
+     *      crystal spawning/collection, and player movement.
+     *    - Broadcasts compact world snapshots at 30Hz to all connected peers.
+     * 2. Client Mode (Joining Players):
+     *    - Connects via WebRTC DataChannel to `jal3d-<4-CHAR-CODE>`.
+     *    - Streams input packets (moveX, moveZ, jump, dash, cameraYaw) to Host.
+     *    - Smoothly interpolates remote and local entity transforms from Host snapshots.
+     * 3. Solo Mode:
+     *    - Runs the exact same authoritative engine locally with zero network dependency.
+     */
+
+    // --- CONSTANTS & CONFIGURATION ---
+    const PEER_PREFIX = 'jal3d-';
+    const ARENA_COLORS = [
+        { name: 'Cyan',    hex: '#38bdf8', int: 0x38bdf8 },
+        { name: 'Emerald', hex: '#34d399', int: 0x34d399 },
+        { name: 'Rose',    hex: '#fb7185', int: 0xfb7185 },
+        { name: 'Amber',   hex: '#fbbf24', int: 0xfbbf24 },
+        { name: 'Violet',  hex: '#a78bfa', int: 0xa78bfa },
+        { name: 'Coral',   hex: '#fb923c', int: 0xfb923c }
+    ];
+
+    const PHYSICS = {
+        GRAVITY: -28.0,
+        MOVE_SPEED: 11.5,
+        JUMP_FORCE: 13.5,
+        DASH_FORCE: 22.0,
+        DASH_COOLDOWN: 1.4,
+        PLAYER_HALF_SIZE: 0.75,
+        CRYSTAL_COUNT: 8,
+        WIN_SCORE: 15
+    };
+
+    // --- GLOBAL APPLICATION STATE ---
+    const app = {
+        mode: 'LOBBY', // 'LOBBY' | 'HOST' | 'CLIENT' | 'SOLO'
+        roomCode: '',
+        localId: 'local',
+        localName: 'Pilot',
+        selectedColor: ARENA_COLORS[0].hex,
+        
+        // PeerJS Networking
+        peer: null,
+        hostConn: null,           // Used when mode === 'CLIENT'
+        clientConns: new Map(),   // Used when mode === 'HOST' (peerId -> DataConnection)
+        lastSnapshotTime: 0,
+        lastPingTime: 0,
+        pingMs: 0,
+
+        // Authoritative World State (Maintained by Host/Solo, synced to Clients)
+        players: {},              // id -> PlayerState
+        crystals: [],             // Array of { id, x, y, z, active }
+        winnerBannerTimer: 0,
+        lastWinnerName: '',
+
+        // Local Input State
+        input: {
+            moveX: 0,
+            moveZ: 0,
+            jumpPressed: false,
+            dashPressed: false,
+            cameraYaw: 0
+        },
+
+        // Three.js Scene Objects
+        scene: null,
+        camera: null,
+        renderer: null,
+        clock: null,
+        platforms: [],            // Static AABB colliders { minX, maxX, minY, maxY, minZ, maxZ, mesh }
+        playerMeshes: new Map(),  // id -> { group, body, visor, shadow, labelSprite, targetPos, targetYaw }
+        crystalMeshes: new Map(), // id -> { group, core, ring }
+        particles: [],
+
+        // Camera Orbit State
+        camYaw: 0,
+        camPitch: 0.48,
+        camDist: 16
+    };
+
+    // --- DOM ELEMENT REFERENCES ---
+    const dom = {
+        lobbyOverlay: document.getElementById('lobby-overlay'),
+        hudOverlay: document.getElementById('hud-overlay'),
+        nameInput: document.getElementById('player-name-input'),
+        colorPicker: document.getElementById('color-picker'),
+        btnHost: document.getElementById('btn-host'),
+        joinCodeInput: document.getElementById('join-code-input'),
+        btnJoin: document.getElementById('btn-join'),
+        btnSolo: document.getElementById('btn-solo'),
+        roleLabel: document.getElementById('role-label'),
+        hudRoomCode: document.getElementById('hud-room-code'),
+        btnCopyCode: document.getElementById('btn-copy-code'),
+        netStatusText: document.getElementById('net-status-text'),
+        netStatusDot: document.getElementById('net-status-dot'),
+        netMetrics: document.getElementById('net-metrics'),
+        scoreboardList: document.getElementById('scoreboard-list'),
+        btnLeave: document.getElementById('btn-leave'),
+        joystickZone: document.getElementById('joystick-zone'),
+        joystickKnob: document.getElementById('joystick-knob'),
+        btnTouchJump: document.getElementById('btn-touch-jump'),
+        btnTouchDash: document.getElementById('btn-touch-dash'),
+        toastContainer: document.getElementById('toast-container')
+    };
+
+    // ============================================================================
+    // 1. UI HELPERS & TOAST NOTIFICATIONS (No alert() used!)
+    // ============================================================================
+    function showToast(message, type = 'info') {
+        const toast = document.createElement('div');
+        const colors = {
+            info: 'bg-slate-900/90 border-sky-400/50 text-sky-100',
+            success: 'bg-emerald-950/90 border-emerald-400/50 text-emerald-100',
+            error: 'bg-rose-950/90 border-rose-400/50 text-rose-100',
+            gold: 'bg-amber-950/90 border-amber-400/60 text-amber-100'
+        };
+        toast.className = `glass-panel border px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold shadow-xl transition-all duration-300 transform translate-y-0 opacity-100 ${colors[type] || colors.info}`;
+        toast.textContent = message;
+        dom.toastContainer.appendChild(toast);
+
+        setTimeout(() => {
+            toast.style.opacity = '0';
+            toast.style.transform = 'translateY(-10px)';
+            setTimeout(() => toast.remove(), 300);
+        }, 3200);
+    }
+
+    function generateRoomCode() {
+        // Excludes easily confused characters (0, O, I, 1)
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        let code = '';
+        for (let i = 0; i < 4; i++) {
+            code += chars.charAt(Math.floor(Math.random() * chars.length));
+        }
+        return code;
+    }
+
+    function initLobbyUI() {
+        // Generate default random pilot name
+        const randomNum = Math.floor(10 + Math.random() * 89);
+        dom.nameInput.value = `Pilot-${randomNum}`;
+
+        // Render color swatches
+        ARENA_COLORS.forEach((c, idx) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = `w-7 h-7 rounded-full transition transform hover:scale-110 cursor-pointer border-2 ${idx === 0 ? 'border-white scale-110 ring-2 ring-sky-400/50' : 'border-transparent opacity-80'}`;
+            btn.style.backgroundColor = c.hex;
+            btn.title = c.name;
+            btn.addEventListener('click', () => {
+                app.selectedColor = c.hex;
+                Array.from(dom.colorPicker.children).forEach(el => {
+                    el.classList.remove('border-white', 'scale-110', 'ring-2', 'ring-sky-400/50');
+                    el.classList.add('border-transparent', 'opacity-80');
+                });
+                btn.classList.add('border-white', 'scale-110', 'ring-2', 'ring-sky-400/50');
+                btn.classList.remove('border-transparent', 'opacity-80');
+            });
+            dom.colorPicker.appendChild(btn);
+        });
+
+        // Host Button
+        dom.btnHost.addEventListener('click', () => {
+            app.localName = (dom.nameInput.value.trim() || 'Host').slice(0, 12);
+            startHostSession();
+        });
+
+        // Join Button & Enter Key
+        dom.btnJoin.addEventListener('click', () => {
+            const code = dom.joinCodeInput.value.trim().toUpperCase();
+            if (code.length !== 4) {
+                showToast('Please enter a valid 4-character Room Code.', 'error');
+                return;
+            }
+            app.localName = (dom.nameInput.value.trim() || 'Guest').slice(0, 12);
+            startClientSession(code);
+        });
+
+        dom.joinCodeInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') dom.btnJoin.click();
+        });
+
+        // Solo Test Button
+        dom.btnSolo.addEventListener('click', () => {
+            app.localName = (dom.nameInput.value.trim() || 'Solo').slice(0, 12);
+            startSoloSession();
+        });
+
+        // Copy Room Code using fallback-safe execCommand
+        dom.btnCopyCode.addEventListener('click', () => {
+            if (!app.roomCode || app.roomCode === 'SOLO') return;
+            const temp = document.createElement('textarea');
+            temp.value = app.roomCode;
+            document.body.appendChild(temp);
+            temp.select();
+            try {
+                document.execCommand('copy');
+                showToast(`Copied Room Code: ${app.roomCode}`, 'success');
+            } catch (err) {
+                showToast(`Room Code: ${app.roomCode}`, 'info');
+            }
+            document.body.removeChild(temp);
+        });
+
+        // Leave Arena Button
+        dom.btnLeave.addEventListener('click', () => {
+            teardownSession();
+        });
+    }
+
+    // ============================================================================
+    // 2. THREE.JS 3D WORLD & ARENA BUILDER
+    // ============================================================================
+    function initThreeJS() {
+        const container = document.getElementById('canvas-container');
+        app.clock = new THREE.Clock();
+
+        // Scene & Atmospheric Fog
+        app.scene = new THREE.Scene();
+        app.scene.background = new THREE.Color(0x0b1021);
+        app.scene.fog = new THREE.FogExp2(0x0b1021, 0.014);
+
+        // Perspective Camera
+        app.camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 200);
+        app.camera.position.set(0, 14, 18);
+
+        // WebGL Renderer with Soft Shadows
+        app.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        app.renderer.setSize(window.innerWidth, window.innerHeight);
+        app.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        app.renderer.shadowMap.enabled = true;
+        app.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.appendChild(app.renderer.domElement);
+
+        // Lighting Setup
+        const hemiLight = new THREE.HemisphereLight(0xbae6fd, 0x1e1b4b, 0.75);
+        hemiLight.position.set(0, 40, 0);
+        app.scene.add(hemiLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 1.15);
+        dirLight.position.set(18, 32, 16);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 2048;
+        dirLight.shadow.mapSize.height = 2048;
+        dirLight.shadow.camera.near = 5;
+        dirLight.shadow.camera.far = 85;
+        const d = 26;
+        dirLight.shadow.camera.left = -d;
+        dirLight.shadow.camera.right = d;
+        dirLight.shadow.camera.top = d;
+        dirLight.shadow.camera.bottom = -d;
+        dirLight.shadow.bias = -0.0005;
+        app.scene.add(dirLight);
+
+        // Accent Rim Light
+        const rimLight = new THREE.PointLight(0x38bdf8, 1.2, 50);
+        rimLight.position.set(-15, 10, -15);
+        app.scene.add(rimLight);
+
+        buildFloatingArena();
+        setupCameraOrbitControls();
+
+        window.addEventListener('resize', () => {
+            app.camera.aspect = window.innerWidth / window.innerHeight;
+            app.camera.updateProjectionMatrix();
+            app.renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    }
+
+    function addPlatformBox(x, y, z, w, h, d, colorHex, trimHex) {
+        const geo = new THREE.BoxGeometry(w, h, d);
+        const mat = new THREE.MeshStandardMaterial({
+            color: colorHex,
+            roughness: 0.45,
+            metalness: 0.15
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(x, y, z);
+        mesh.receiveShadow = true;
+        mesh.castShadow = true;
+        app.scene.add(mesh);
+
+        // Neon edge trim on top surface
+        if (trimHex) {
+            const trimGeo = new THREE.BoxGeometry(w + 0.06, 0.12, d + 0.06);
+            const trimMat = new THREE.MeshBasicMaterial({ color: trimHex });
+            const trimMesh = new THREE.Mesh(trimGeo, trimMat);
+            trimMesh.position.set(x, y + h / 2 - 0.05, z);
+            app.scene.add(trimMesh);
+        }
+
+        // Register AABB collider
+        app.platforms.push({
+            minX: x - w / 2,
+            maxX: x + w / 2,
+            minY: y - h / 2,
+            maxY: y + h / 2,
+            minZ: z - d / 2,
+            maxZ: z + d / 2
+        });
+    }
+
+    function buildFloatingArena() {
+        // Main Central Floating Island
+        addPlatformBox(0, -1.0, 0, 28, 2.0, 28, 0x1e293b, 0x38bdf8);
+
+        // Subtle Grid Overlay on Main Arena
+        const grid = new THREE.GridHelper(28, 14, 0x38bdf8, 0x334155);
+        grid.position.y = 0.02;
+        grid.material.opacity = 0.35;
+        grid.material.transparent = true;
+        app.scene.add(grid);
+
+        // Mid-tier Stepping Platforms (North, South, East, West)
+        addPlatformBox(0, 1.2, -9.5, 7, 0.8, 5, 0x312e81, 0x818cf8);
+        addPlatformBox(0, 1.2,  9.5, 7, 0.8, 5, 0x312e81, 0x818cf8);
+        addPlatformBox(-9.5, 1.8, 0, 5, 0.8, 7, 0x1e3a8a, 0x38bdf8);
+        addPlatformBox( 9.5, 1.8, 0, 5, 0.8, 7, 0x1e3a8a, 0x38bdf8);
+
+        // High Corner Towers (Rewards Double-Jump / Dash!)
+        addPlatformBox(-10, 3.6, -10, 4.5, 0.8, 4.5, 0x064e3b, 0x34d399);
+        addPlatformBox( 10, 3.6, -10, 4.5, 0.8, 4.5, 0x064e3b, 0x34d399);
+        addPlatformBox(-10, 3.6,  10, 4.5, 0.8, 4.5, 0x064e3b, 0x34d399);
+        addPlatformBox( 10, 3.6,  10, 4.5, 0.8, 4.5, 0x064e3b, 0x34d399);
+
+        // Central Crown Pedestal
+        addPlatformBox(0, 2.4, 0, 4.2, 0.7, 4.2, 0x4c1d95, 0xfbbf24);
+
+        // Decorative Floating Outer Islands & Starfield Particles
+        const starGeo = new THREE.BufferGeometry();
+        const starCount = 350;
+        const starPos = new Float32Array(starCount * 3);
+        for (let i = 0; i < starCount * 3; i += 3) {
+            starPos[i] = (Math.random() - 0.5) * 140;
+            starPos[i + 1] = (Math.random() - 0.3) * 80;
+            starPos[i + 2] = (Math.random() - 0.5) * 140;
+        }
+        starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+        const starMat = new THREE.PointsMaterial({ color: 0x94a3b8, size: 0.35 });
+        app.scene.add(new THREE.Points(starGeo, starMat));
+    }
+
+    // ============================================================================
+    // 3. 3D AVATARS, NAME TAGS & CRYSTAL VISUALS
+    // ============================================================================
+    function createNameSprite(name, colorHex) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 256;
+        canvas.height = 64;
+        const ctx = canvas.getContext('2d');
+
+        // Pill background
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+        ctx.beginPath();
+        ctx.roundRect(16, 10, 224, 44, 22);
+        ctx.fill();
+
+        ctx.strokeStyle = colorHex;
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        // Name text
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 24px Outfit, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(name, 128, 33);
+
+        const tex = new THREE.CanvasTexture(canvas);
+        const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+        const sprite = new THREE.Sprite(mat);
+        sprite.scale.set(2.8, 0.7, 1);
+        sprite.position.set(0, 1.55, 0);
+        return sprite;
+    }
+
+    function getOrCreatePlayerMesh(playerData) {
+        if (app.playerMeshes.has(playerData.id)) {
+            return app.playerMeshes.get(playerData.id);
+        }
+
+        const group = new THREE.Group();
+        const colorInt = new THREE.Color(playerData.color);
+
+        // Stylized Hover-Bot Cube Chassis
+        const bodyGeo = new THREE.BoxGeometry(1.3, 1.3, 1.3);
+        const bodyMat = new THREE.MeshStandardMaterial({
+            color: colorInt,
+            roughness: 0.25,
+            metalness: 0.2
+        });
+        const body = new THREE.Mesh(bodyGeo, bodyMat);
+        body.castShadow = true;
+        body.receiveShadow = true;
+        group.add(body);
+
+        // Glowing Visor (Indicates forward facing direction)
+        const visorGeo = new THREE.BoxGeometry(0.95, 0.34, 0.2);
+        const visorMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        const visor = new THREE.Mesh(visorGeo, visorMat);
+        visor.position.set(0, 0.2, 0.62);
+        body.add(visor);
+
+        // Thruster Ring Underneath
+        const ringGeo = new THREE.TorusGeometry(0.48, 0.08, 8, 20);
+        const ringMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = -0.68;
+        group.add(ring);
+
+        // Floating Name Tag
+        const labelSprite = createNameSprite(playerData.name, playerData.color);
+        group.add(labelSprite);
+
+        group.position.set(playerData.x, playerData.y, playerData.z);
+        app.scene.add(group);
+
+        const meshObj = {
+            group,
+            body,
+            ring,
+            labelSprite,
+            targetPos: new THREE.Vector3(playerData.x, playerData.y, playerData.z),
+            targetYaw: playerData.yaw || 0
+        };
+        app.playerMeshes.set(playerData.id, meshObj);
+        return meshObj;
+    }
+
+    function removePlayerMesh(id) {
+        const obj = app.playerMeshes.get(id);
+        if (obj) {
+            app.scene.remove(obj.group);
+            app.playerMeshes.delete(id);
+        }
+    }
+
+    function getOrCreateCrystalMesh(crystal) {
+        if (app.crystalMeshes.has(crystal.id)) {
+            return app.crystalMeshes.get(crystal.id);
+        }
+
+        const group = new THREE.Group();
+        const coreGeo = new THREE.OctahedronGeometry(0.55, 0);
+        const coreMat = new THREE.MeshStandardMaterial({
+            color: 0xfbbf24,
+            emissive: 0xf59e0b,
+            emissiveIntensity: 0.65,
+            roughness: 0.1,
+            metalness: 0.8
+        });
+        const core = new THREE.Mesh(coreGeo, coreMat);
+        core.castShadow = true;
+        group.add(core);
+
+        const ringGeo = new THREE.TorusGeometry(0.75, 0.05, 8, 24);
+        const ringMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.rotation.x = Math.PI / 2.4;
+        group.add(ring);
+
+        group.position.set(crystal.x, crystal.y, crystal.z);
+        app.scene.add(group);
+
+        const obj = { group, core, ring };
+        app.crystalMeshes.set(crystal.id, obj);
+        return obj;
+    }
+
+    function spawnBurstParticles(x, y, z, colorHex = 0xfbbf24) {
+        for (let i = 0; i < 12; i++) {
+            const geo = new THREE.BoxGeometry(0.18, 0.18, 0.18);
+            const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.set(x, y, z);
+            app.scene.add(mesh);
+            app.particles.push({
+                mesh,
+                vx: (Math.random() - 0.5) * 9,
+                vy: Math.random() * 7 + 2,
+                vz: (Math.random() - 0.5) * 9,
+                life: 0.55
+            });
+        }
+    }
+
+    // ============================================================================
+    // 4. AUTHORITATIVE GAME LOGIC (Runs on Host & Solo)
+    // ============================================================================
+    const CRYSTAL_SPAWN_POINTS = [
+        { x: 0, y: 3.6, z: 0 },
+        { x: -10, y: 4.8, z: -10 },
+        { x: 10, y: 4.8, z: -10 },
+        { x: -10, y: 4.8, z: 10 },
+        { x: 10, y: 4.8, z: 10 },
+        { x: 0, y: 2.4, z: -9.5 },
+        { x: 0, y: 2.4, z: 9.5 },
+        { x: -9.5, y: 3.0, z: 0 },
+        { x: 9.5, y: 3.0, z: 0 },
+        { x: -5.5, y: 1.0, z: -5.5 },
+        { x: 5.5, y: 1.0, z: 5.5 },
+        { x: -5.5, y: 1.0, z: 5.5 },
+        { x: 5.5, y: 1.0, z: -5.5 }
+    ];
+
+    function initAuthoritativeWorld() {
+        app.players = {};
+        app.crystals = [];
+
+        // Spawn local host/solo player
+        spawnPlayerState(app.localId, app.localName, app.selectedColor);
+
+        // Spawn collectible energy crystals
+        const shuffled = [...CRYSTAL_SPAWN_POINTS].sort(() => Math.random() - 0.5);
+        for (let i = 0; i < PHYSICS.CRYSTAL_COUNT; i++) {
+            const pt = shuffled[i % shuffled.length];
+            app.crystals.push({
+                id: `c_${i}`,
+                x: pt.x,
+                y: pt.y,
+                z: pt.z,
+                active: true,
+                respawnTimer: 0
+            });
+        }
+    }
+
+    function spawnPlayerState(id, name, color) {
+        const angle = Math.random() * Math.PI * 2;
+        const radius = 4 + Math.random() * 4;
+        app.players[id] = {
+            id,
+            name,
+            color,
+            x: Math.cos(angle) * radius,
+            y: 3.0,
+            z: Math.sin(angle) * radius,
+            vx: 0,
+            vy: 0,
+            vz: 0,
+            yaw: 0,
+            grounded: false,
+            jumpsLeft: 2,
+            dashCooldown: 0,
+            score: 0,
+            input: { moveX: 0, moveZ: 0, jumpPressed: false, dashPressed: false, cameraYaw: 0 }
+        };
+    }
+
+    function stepAuthoritativePhysics(dt) {
+        // Feed local player's latest input into their authoritative record
+        if (app.players[app.localId]) {
+            app.players[app.localId].input = { ...app.input };
+            // Consume edge-triggered actions
+            app.input.jumpPressed = false;
+            app.input.dashPressed = false;
+        }
+
+        // Update every active player
+        Object.values(app.players).forEach((p) => {
+            const inp = p.input;
+            if (p.dashCooldown > 0) p.dashCooldown = Math.max(0, p.dashCooldown - dt);
+
+            // Convert camera-relative 2D input into world XZ velocity
+            const sin = Math.sin(inp.cameraYaw || 0);
+            const cos = Math.cos(inp.cameraYaw || 0);
+            const forwardX = -sin;
+            const forwardZ = -cos;
+            const rightX = cos;
+            const rightZ = -sin;
+
+            const wishX = rightX * inp.moveX + forwardX * (-inp.moveZ);
+            const wishZ = rightZ * inp.moveX + forwardZ * (-inp.moveZ);
+            const wishLen = Math.hypot(wishX, wishZ);
+
+            if (wishLen > 0.05) {
+                const nx = wishX / wishLen;
+                const nz = wishZ / wishLen;
+                const speedMult = Math.min(1, wishLen);
+                p.vx = THREE.MathUtils.lerp(p.vx, nx * PHYSICS.MOVE_SPEED * speedMult, 12 * dt);
+                p.vz = THREE.MathUtils.lerp(p.vz, nz * PHYSICS.MOVE_SPEED * speedMult, 12 * dt);
+
+                // Smoothly rotate character toward movement vector
+                const targetYaw = Math.atan2(nx, nz);
+                let diff = targetYaw - p.yaw;
+                while (diff < -Math.PI) diff += Math.PI * 2;
+                while (diff > Math.PI) diff -= Math.PI * 2;
+                p.yaw += diff * Math.min(1, 14 * dt);
+            } else {
+                p.vx = THREE.MathUtils.lerp(p.vx, 0, 10 * dt);
+                p.vz = THREE.MathUtils.lerp(p.vz, 0, 10 * dt);
+            }
+
+            // Double Jump
+            if (inp.jumpPressed) {
+                inp.jumpPressed = false;
+                if (p.grounded || p.jumpsLeft > 0) {
+                    p.vy = PHYSICS.JUMP_FORCE;
+                    p.grounded = false;
+                    p.jumpsLeft = Math.max(0, p.jumpsLeft - 1);
+                }
+            }
+
+            // Forward Air/Ground Dash
+            if (inp.dashPressed) {
+                inp.dashPressed = false;
+                if (p.dashCooldown <= 0) {
+                    p.vx += Math.sin(p.yaw) * PHYSICS.DASH_FORCE;
+                    p.vz += Math.cos(p.yaw) * PHYSICS.DASH_FORCE;
+                    p.vy = Math.max(p.vy, 4.5);
+                    p.dashCooldown = PHYSICS.DASH_COOLDOWN;
+                }
+            }
+
+            // Apply Gravity
+            p.vy += PHYSICS.GRAVITY * dt;
+
+            // Integrate Horizontal & Check Wall Collisions
+            p.x += p.vx * dt;
+            p.z += p.vz * dt;
+
+            const half = PHYSICS.PLAYER_HALF_SIZE;
+            for (const plat of app.platforms) {
+                if (p.y + half > plat.minY + 0.1 && p.y - half < plat.maxY - 0.1) {
+                    if (p.x + half > plat.minX && p.x - half < plat.maxX &&
+                        p.z + half > plat.minZ && p.z - half < plat.maxZ) {
+                        // Push out along shallowest axis
+                        const penLeft = (p.x + half) - plat.minX;
+                        const penRight = plat.maxX - (p.x - half);
+                        const penFront = (p.z + half) - plat.minZ;
+                        const penBack = plat.maxZ - (p.z - half);
+                        const minPen = Math.min(penLeft, penRight, penFront, penBack);
+                        if (minPen === penLeft) { p.x = plat.minX - half; p.vx = 0; }
+                        else if (minPen === penRight) { p.x = plat.maxX + half; p.vx = 0; }
+                        else if (minPen === penFront) { p.z = plat.minZ - half; p.vz = 0; }
+                        else { p.z = plat.maxZ + half; p.vz = 0; }
+                    }
+                }
+            }
+
+            // Integrate Vertical & Check Floor Landing
+            const prevBottom = p.y - half;
+            p.y += p.vy * dt;
+            const newBottom = p.y - half;
+            p.grounded = false;
+
+            if (p.vy <= 0) {
+                for (const plat of app.platforms) {
+                    if (p.x + half > plat.minX && p.x - half < plat.maxX &&
+                        p.z + half > plat.minZ && p.z - half < plat.maxZ) {
+                        if (prevBottom >= plat.maxY - 0.25 && newBottom <= plat.maxY) {
+                            p.y = plat.maxY + half;
+                            p.vy = 0;
+                            p.grounded = true;
+                            p.jumpsLeft = 2;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            // Respawn if fallen off the floating arena
+            if (p.y < -14) {
+                p.x = (Math.random() - 0.5) * 6;
+                p.y = 7.5;
+                p.z = (Math.random() - 0.5) * 6;
+                p.vx = 0;
+                p.vy = 0;
+                p.vz = 0;
+                p.jumpsLeft = 2;
+            }
+
+            // Crystal Collection Check
+            for (const c of app.crystals) {
+                if (!c.active) continue;
+                const dist = Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z);
+                if (dist < 1.45) {
+                    c.active = false;
+                    c.respawnTimer = 4.5;
+                    p.score += 1;
+                    spawnBurstParticles(c.x, c.y, c.z, 0xfbbf24);
+
+                    // Broadcast instant pickup event for particle FX on clients
+                    broadcastPacket({ type: 'PICKUP', x: c.x, y: c.y, z: c.z, playerId: p.id });
+
+                    if (p.score >= PHYSICS.WIN_SCORE) {
+                        handleRoundWin(p);
+                    }
+                }
+            }
+        });
+
+        // Crystal Respawn Timers
+        for (const c of app.crystals) {
+            if (!c.active) {
+                c.respawnTimer -= dt;
+                if (c.respawnTimer <= 0) {
+                    // Pick an unoccupied spawn point
+                    const available = CRYSTAL_SPAWN_POINTS.filter(pt =>
+                        !app.crystals.some(other => other.active && Math.hypot(other.x - pt.x, other.z - pt.z) < 1)
+                    );
+                    const chosen = available[Math.floor(Math.random() * available.length)] || CRYSTAL_SPAWN_POINTS[0];
+                    c.x = chosen.x;
+                    c.y = chosen.y;
+                    c.z = chosen.z;
+                    c.active = true;
+                }
+            }
+        }
+    }
+
+    function handleRoundWin(winner) {
+        showToast(`🏆 ${winner.name} wins the round with ${PHYSICS.WIN_SCORE} crystals! Resetting scores...`, 'gold');
+        broadcastPacket({ type: 'ROUND_WIN', winnerName: winner.name });
+        Object.values(app.players).forEach(pl => {
+            pl.score = 0;
+            pl.y = 6;
+        });
+    }
+
+    // ============================================================================
+    // 5. PEERJS (WEBRTC) HOST & CLIENT NETWORKING
+    // ============================================================================
+    function startHostSession() {
+        const code = generateRoomCode();
+        app.roomCode = code;
+        app.mode = 'HOST';
+        app.localId = 'host';
+
+        dom.btnHost.disabled = true;
+        dom.btnHost.textContent = 'STARTING HOST...';
+
+        // Create PeerJS peer with predictable prefixed room code ID
+        const peerId = `${PEER_PREFIX}${code}`;
+        app.peer = new Peer(peerId, { debug: 1 });
+
+        app.peer.on('open', (id) => {
+            dom.btnHost.disabled = false;
+            dom.btnHost.textContent = 'HOST ROOM';
+
+            initAuthoritativeWorld();
+            enterArenaHUD('HOSTING ROOM', code);
+            updateNetworkHUD('Online (Host)', '1 Player • Ready', true);
+            showToast(`Room ${code} is LIVE! Share this code with friends to join.`, 'success');
+        });
+
+        app.peer.on('connection', (conn) => {
+            setupHostClientConnection(conn);
+        });
+
+        app.peer.on('error', (err) => {
+            console.error('PeerJS Host Error:', err);
+            dom.btnHost.disabled = false;
+            dom.btnHost.textContent = 'HOST ROOM';
+            if (err.type === 'unavailable-id') {
+                // Rare collision: retry automatically with a fresh code
+                app.peer.destroy();
+                startHostSession();
+            } else {
+                showToast(`Host Network Error: ${err.type || err.message}`, 'error');
+            }
+        });
+    }
+
+    function setupHostClientConnection(conn) {
+        conn.on('open', () => {
+            const clientId = conn.peer;
+            app.clientConns.set(clientId, conn);
+
+            conn.on('data', (data) => {
+                if (!data || typeof data !== 'object') return;
+
+                if (data.type === 'HELLO') {
+                    const cleanName = (data.name || 'Guest').slice(0, 12);
+                    const color = data.color || ARENA_COLORS[1].hex;
+                    spawnPlayerState(clientId, cleanName, color);
+                    showToast(`${cleanName} joined your arena!`, 'success');
+                    updateHostMetrics();
+                } else if (data.type === 'INPUT') {
+                    const p = app.players[clientId];
+                    if (p) {
+                        p.input.moveX = data.moveX || 0;
+                        p.input.moveZ = data.moveZ || 0;
+                        p.input.cameraYaw = data.cameraYaw || 0;
+                        if (data.jumpPressed) p.input.jumpPressed = true;
+                        if (data.dashPressed) p.input.dashPressed = true;
+                    }
+                } else if (data.type === 'PING') {
+                    conn.send({ type: 'PONG', t: data.t });
+                }
+            });
+
+            conn.on('close', () => {
+                const leaving = app.players[clientId];
+                if (leaving) {
+                    showToast(`${leaving.name} disconnected.`, 'info');
+                    delete app.players[clientId];
+                    removePlayerMesh(clientId);
+                }
+                app.clientConns.delete(clientId);
+                updateHostMetrics();
+            });
+        });
+    }
+
+    function updateHostMetrics() {
+        const count = Object.keys(app.players).length;
+        updateNetworkHUD('Hosting Live', `${count} Player${count === 1 ? '' : 's'} Connected`, true);
+    }
+
+    function broadcastPacket(packet) {
+        if (app.mode !== 'HOST') return;
+        app.clientConns.forEach((conn) => {
+            if (conn.open) {
+                conn.send(packet);
+            }
+        });
+    }
+
+    function broadcastWorldSnapshot() {
+        if (app.mode !== 'HOST' || app.clientConns.size === 0) return;
+
+        // Pack compact state snapshot
+        const packedPlayers = {};
+        for (const [id, p] of Object.entries(app.players)) {
+            packedPlayers[id] = {
+                id: p.id,
+                name: p.name,
+                color: p.color,
+                x: Number(p.x.toFixed(2)),
+                y: Number(p.y.toFixed(2)),
+                z: Number(p.z.toFixed(2)),
+                yaw: Number(p.yaw.toFixed(2)),
+                score: p.score
+            };
+        }
+
+        const packedCrystals = app.crystals.map(c => ({
+            id: c.id,
+            x: c.x,
+            y: c.y,
+            z: c.z,
+            active: c.active
+        }));
+
+        broadcastPacket({
+            type: 'STATE',
+            players: packedPlayers,
+            crystals: packedCrystals
+        });
+    }
+
+    function startClientSession(code) {
+        app.roomCode = code;
+        app.mode = 'CLIENT';
+
+        dom.btnJoin.disabled = true;
+        dom.btnJoin.textContent = '...';
+
+        app.peer = new Peer({ debug: 1 });
+
+        app.peer.on('open', (myId) => {
+            app.localId = myId;
+            const hostPeerId = `${PEER_PREFIX}${code}`;
+            const conn = app.peer.connect(hostPeerId, { reliable: false });
+            app.hostConn = conn;
+
+            // Timeout safeguard if room code doesn't exist
+            const connectTimeout = setTimeout(() => {
+                if (!conn.open) {
+                    showToast(`Could not find Room "${code}". Check the code on the Host screen.`, 'error');
+                    teardownSession();
+                }
+            }, 6500);
+
+            conn.on('open', () => {
+                clearTimeout(connectTimeout);
+                dom.btnJoin.disabled = false;
+                dom.btnJoin.textContent = 'JOIN';
+
+                // Introduce ourselves to the Host
+                conn.send({
+                    type: 'HELLO',
+                    name: app.localName,
+                    color: app.selectedColor
+                });
+
+                enterArenaHUD('CONNECTED TO', code);
+                updateNetworkHUD('Connected', 'Syncing with Host...', true);
+                showToast(`Joined Room ${code}!`, 'success');
+            });
+
+            conn.on('data', (data) => {
+                if (!data || typeof data !== 'object') return;
+
+                if (data.type === 'STATE') {
+                    applyHostSnapshot(data);
+                } else if (data.type === 'PICKUP') {
+                    spawnBurstParticles(data.x, data.y, data.z, 0xfbbf24);
+                } else if (data.type === 'ROUND_WIN') {
+                    showToast(`🏆 ${data.winnerName} reached ${PHYSICS.WIN_SCORE} crystals!`, 'gold');
+                } else if (data.type === 'PONG') {
+                    app.pingMs = Math.round(performance.now() - data.t);
+                    const count = Object.keys(app.players).length;
+                    updateNetworkHUD('Connected', `${count} Players • ${app.pingMs}ms`, true);
+                }
+            });
+
+            conn.on('close', () => {
+                showToast('Host closed the room.', 'error');
+                teardownSession();
+            });
+        });
+
+        app.peer.on('error', (err) => {
+            console.error('PeerJS Client Error:', err);
+            dom.btnJoin.disabled = false;
+            dom.btnJoin.textContent = 'JOIN';
+            showToast(`Connection failed: ${err.type || 'Room not found'}`, 'error');
+            teardownSession();
+        });
+    }
+
+    function applyHostSnapshot(snapshot) {
+        // Remove players no longer in snapshot
+        for (const existingId of Object.keys(app.players)) {
+            if (!snapshot.players[existingId]) {
+                delete app.players[existingId];
+                removePlayerMesh(existingId);
+            }
+        }
+
+        // Update or add players
+        for (const [id, pData] of Object.entries(snapshot.players)) {
+            app.players[id] = pData;
+            const meshObj = getOrCreatePlayerMesh(pData);
+            meshObj.targetPos.set(pData.x, pData.y, pData.z);
+            meshObj.targetYaw = pData.yaw;
+        }
+
+        // Sync crystals
+        app.crystals = snapshot.crystals;
+    }
+
+    function sendClientInputPacket() {
+        if (app.mode !== 'CLIENT' || !app.hostConn || !app.hostConn.open) return;
+
+        app.hostConn.send({
+            type: 'INPUT',
+            moveX: Number(app.input.moveX.toFixed(2)),
+            moveZ: Number(app.input.moveZ.toFixed(2)),
+            jumpPressed: app.input.jumpPressed,
+            dashPressed: app.input.dashPressed,
+            cameraYaw: Number(app.camYaw.toFixed(2))
+        });
+
+        app.input.jumpPressed = false;
+        app.input.dashPressed = false;
+    }
+
+    function startSoloSession() {
+        app.roomCode = 'SOLO';
+        app.mode = 'SOLO';
+        app.localId = 'solo_player';
+
+        initAuthoritativeWorld();
+        enterArenaHUD('SANDBOX MODE', 'SOLO');
+        updateNetworkHUD('Offline Practice', 'Local Engine • 60 FPS', false);
+        showToast('Solo Arena Ready! Collect 15 glowing crystals.', 'info');
+    }
+
+    function teardownSession() {
+        if (app.peer) {
+            try { app.peer.destroy(); } catch (e) {}
+            app.peer = null;
+        }
+        app.hostConn = null;
+        app.clientConns.clear();
+        app.mode = 'LOBBY';
+
+        // Clear all 3D player & crystal meshes
+        app.playerMeshes.forEach((obj) => app.scene.remove(obj.group));
+        app.playerMeshes.clear();
+        app.crystalMeshes.forEach((obj) => app.scene.remove(obj.group));
+        app.crystalMeshes.clear();
+        app.players = {};
+        app.crystals = [];
+
+        dom.btnHost.disabled = false;
+        dom.btnHost.textContent = 'HOST ROOM';
+        dom.btnJoin.disabled = false;
+        dom.btnJoin.textContent = 'JOIN';
+
+        dom.hudOverlay.classList.add('hidden');
+        dom.lobbyOverlay.classList.remove('hidden');
+    }
+
+    function enterArenaHUD(roleText, codeText) {
+        dom.roleLabel.textContent = roleText;
+        dom.hudRoomCode.textContent = codeText;
+        dom.lobbyOverlay.classList.add('hidden');
+        dom.hudOverlay.classList.remove('hidden');
+    }
+
+    function updateNetworkHUD(statusTitle, metricsSub, isOnline) {
+        dom.netStatusText.lastChild.textContent = ` ${statusTitle}`;
+        dom.netMetrics.textContent = metricsSub;
+        if (isOnline) {
+            dom.netStatusText.className = 'flex items-center gap-1.5 font-bold text-emerald-400';
+            dom.netStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+        } else {
+            dom.netStatusText.className = 'flex items-center gap-1.5 font-bold text-amber-400';
+            dom.netStatusDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        }
+    }
+
+    function updateScoreboardHUD() {
+        const sorted = Object.values(app.players).sort((a, b) => b.score - a.score);
+        dom.scoreboardList.innerHTML = sorted.map((p) => {
+            const isMe = p.id === app.localId;
+            return `
+                <div class="flex items-center justify-between gap-2 py-0.5 ${isMe ? 'font-extrabold text-white' : 'text-slate-300'}">
+                    <div class="flex items-center gap-1.5 truncate">
+                        <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${p.color}"></span>
+                        <span class="truncate">${p.name}${isMe ? ' (You)' : ''}</span>
+                    </div>
+                    <span class="mono font-extrabold text-amber-300">${p.score}</span>
+                </div>
+            `;
+        }).join('');
+    }
+
+    // ============================================================================
+    // 6. CROSS-DEVICE CONTROLS (Virtual Joystick + Touch Buttons + Keyboard + Orbit)
+    // ============================================================================
+    function initControls() {
+        // --- A. Keyboard Support (Desktop) ---
+        const keys = {};
+        window.addEventListener('keydown', (e) => {
+            if (app.mode === 'LOBBY') return;
+            keys[e.code] = true;
+            if (e.code === 'Space') {
+                e.preventDefault();
+                app.input.jumpPressed = true;
+            }
+            if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyE') {
+                app.input.dashPressed = true;
+            }
+            recomputeKeyboardAxes(keys);
+        });
+
+        window.addEventListener('keyup', (e) => {
+            keys[e.code] = false;
+            recomputeKeyboardAxes(keys);
+        });
+
+        function recomputeKeyboardAxes(k) {
+            let x = 0, z = 0;
+            if (k['KeyA'] || k['ArrowLeft']) x -= 1;
+            if (k['KeyD'] || k['ArrowRight']) x += 1;
+            if (k['KeyW'] || k['ArrowUp']) z -= 1;
+            if (k['KeyS'] || k['ArrowDown']) z += 1;
+            app.input.moveX = x;
+            app.input.moveZ = z;
+        }
+
+        // --- B. Virtual Analog Touch Joystick (iPad / Mobile) ---
+        let joyTouchId = null;
+        const maxRadius = 46;
+
+        function handleJoystickMove(clientX, clientY) {
+            const rect = dom.joystickZone.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+            let dx = clientX - centerX;
+            let dy = clientY - centerY;
+            const dist = Math.hypot(dx, dy);
+
+            if (dist > maxRadius) {
+                dx = (dx / dist) * maxRadius;
+                dy = (dy / dist) * maxRadius;
+            }
+
+            dom.joystickKnob.style.transform = `translate3d(${dx}px, ${dy}px, 0px)`;
+            app.input.moveX = dx / maxRadius;
+            app.input.moveZ = dy / maxRadius;
+        }
+
+        function resetJoystick() {
+            joyTouchId = null;
+            dom.joystickKnob.style.transform = 'translate3d(0px, 0px, 0px)';
+            app.input.moveX = 0;
+            app.input.moveZ = 0;
+        }
+
+        dom.joystickZone.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            if (joyTouchId !== null) return;
+            const t = e.changedTouches[0];
+            joyTouchId = t.identifier;
+            handleJoystickMove(t.clientX, t.clientY);
+        }, { passive: false });
+
+        window.addEventListener('touchmove', (e) => {
+            if (joyTouchId === null) return;
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                const t = e.changedTouches[i];
+                if (t.identifier === joyTouchId) {
+                    handleJoystickMove(t.clientX, t.clientY);
+                    break;
+                }
+            }
+        }, { passive: false });
+
+        window.addEventListener('touchend', (e) => {
+            if (joyTouchId === null) return;
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                if (e.changedTouches[i].identifier === joyTouchId) {
+                    resetJoystick();
+                    break;
+                }
+            }
+        });
+
+        // Also allow Mouse Drag on Virtual Joystick for testing on desktop
+        let mouseJoyActive = false;
+        dom.joystickZone.addEventListener('mousedown', (e) => {
+            mouseJoyActive = true;
+            handleJoystickMove(e.clientX, e.clientY);
+        });
+        window.addEventListener('mousemove', (e) => {
+            if (mouseJoyActive) handleJoystickMove(e.clientX, e.clientY);
+        });
+        window.addEventListener('mouseup', () => {
+            if (mouseJoyActive) {
+                mouseJoyActive = false;
+                resetJoystick();
+            }
+        });
+
+        // --- C. Touch Action Buttons (Jump & Dash) ---
+        const triggerJump = (e) => {
+            e.preventDefault();
+            app.input.jumpPressed = true;
+            dom.btnTouchJump.classList.add('pressed');
+            setTimeout(() => dom.btnTouchJump.classList.remove('pressed'), 120);
+        };
+        const triggerDash = (e) => {
+            e.preventDefault();
+            app.input.dashPressed = true;
+            dom.btnTouchDash.classList.add('pressed');
+            setTimeout(() => dom.btnTouchDash.classList.remove('pressed'), 120);
+        };
+
+        dom.btnTouchJump.addEventListener('touchstart', triggerJump, { passive: false });
+        dom.btnTouchJump.addEventListener('mousedown', triggerJump);
+
+        dom.btnTouchDash.addEventListener('touchstart', triggerDash, { passive: false });
+        dom.btnTouchDash.addEventListener('mousedown', triggerDash);
+    }
+
+    function setupCameraOrbitControls() {
+        const canvas = app.renderer.domElement;
+        let isDragging = false;
+        let prevX = 0;
+        let prevY = 0;
+        let orbitTouchId = null;
+
+        canvas.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            prevX = e.clientX;
+            prevY = e.clientY;
+        });
+        window.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            const dx = e.clientX - prevX;
+            const dy = e.clientY - prevY;
+            prevX = e.clientX;
+            prevY = e.clientY;
+            app.camYaw -= dx * 0.0065;
+            app.camPitch = THREE.MathUtils.clamp(app.camPitch + dy * 0.005, 0.18, 1.15);
+            app.input.cameraYaw = app.camYaw;
+        });
+        window.addEventListener('mouseup', () => { isDragging = false; });
+
+        // Touch drag on canvas background orbits camera smoothly on iPad
+        canvas.addEventListener('touchstart', (e) => {
+            if (orbitTouchId !== null) return;
+            const t = e.changedTouches[0];
+            orbitTouchId = t.identifier;
+            prevX = t.clientX;
+            prevY = t.clientY;
+        }, { passive: true });
+
+        canvas.addEventListener('touchmove', (e) => {
+            if (orbitTouchId === null) return;
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                const t = e.changedTouches[i];
+                if (t.identifier === orbitTouchId) {
+                    const dx = t.clientX - prevX;
+                    const dy = t.clientY - prevY;
+                    prevX = t.clientX;
+                    prevY = t.clientY;
+                    app.camYaw -= dx * 0.0075;
+                    app.camPitch = THREE.MathUtils.clamp(app.camPitch + dy * 0.006, 0.18, 1.15);
+                    app.input.cameraYaw = app.camYaw;
+                    break;
+                }
+            }
+        }, { passive: true });
+
+        canvas.addEventListener('touchend', (e) => {
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                if (e.changedTouches[i].identifier === orbitTouchId) {
+                    orbitTouchId = null;
+                    break;
+                }
+            }
+        });
+    }
+
+    // ============================================================================
+    // 7. MAIN RENDER & SYNC LOOP
+    // ============================================================================
+    let networkAccumulator = 0;
+    let pingAccumulator = 0;
+    let hudAccumulator = 0;
+
+    function animate() {
+        requestAnimationFrame(animate);
+
+        const dt = Math.min(app.clock.getDelta(), 0.05);
+        const elapsed = app.clock.getElapsedTime();
+
+        if (app.mode === 'LOBBY') {
+            // Gentle cinematic orbit around the empty floating arena in Lobby
+            app.camYaw += dt * 0.18;
+            app.camera.position.set(
+                Math.sin(app.camYaw) * 24,
+                13,
+                Math.cos(app.camYaw) * 24
+            );
+            app.camera.lookAt(0, 1.5, 0);
+            app.renderer.render(app.scene, app.camera);
+            return;
+        }
+
+        // 1. Step Physics if Authoritative (HOST or SOLO)
+        if (app.mode === 'HOST' || app.mode === 'SOLO') {
+            app.input.cameraYaw = app.camYaw;
+            stepAuthoritativePhysics(dt);
+
+            // Broadcast world state to connected peers at ~30Hz
+            networkAccumulator += dt;
+            if (app.mode === 'HOST' && networkAccumulator >= 0.033) {
+                networkAccumulator = 0;
+                broadcastWorldSnapshot();
+            }
+        } else if (app.mode === 'CLIENT') {
+            // Stream inputs to Host at ~30Hz
+            networkAccumulator += dt;
+            if (networkAccumulator >= 0.033) {
+                networkAccumulator = 0;
+                sendClientInputPacket();
+            }
+
+            // Ping Host every 2 seconds
+            pingAccumulator += dt;
+            if (pingAccumulator >= 2.0 && app.hostConn && app.hostConn.open) {
+                pingAccumulator = 0;
+                app.hostConn.send({ type: 'PING', t: performance.now() });
+            }
+        }
+
+        // 2. Sync & Interpolate 3D Player Avatars
+        for (const [id, p] of Object.entries(app.players)) {
+            const meshObj = getOrCreatePlayerMesh(p);
+
+            if (app.mode === 'HOST' || app.mode === 'SOLO') {
+                meshObj.group.position.set(p.x, p.y, p.z);
+                meshObj.body.rotation.y = p.yaw;
+            } else {
+                // Smooth client-side interpolation
+                meshObj.group.position.lerp(meshObj.targetPos, Math.min(1, 18 * dt));
+                let diff = meshObj.targetYaw - meshObj.body.rotation.y;
+                while (diff < -Math.PI) diff += Math.PI * 2;
+                while (diff > Math.PI) diff -= Math.PI * 2;
+                meshObj.body.rotation.y += diff * Math.min(1, 16 * dt);
+            }
+
+            // Hover bobbing animation on thruster ring
+            meshObj.ring.scale.setScalar(1 + Math.sin(elapsed * 8) * 0.08);
+        }
+
+        // 3. Update Collectible Crystal Meshes
+        for (const c of app.crystals) {
+            const cObj = getOrCreateCrystalMesh(c);
+            cObj.group.visible = c.active;
+            if (c.active) {
+                cObj.core.rotation.y = elapsed * 2.4;
+                cObj.ring.rotation.z = elapsed * 1.8;
+                cObj.group.position.set(c.x, c.y + Math.sin(elapsed * 3.5 + c.x) * 0.18, c.z);
+            }
+        }
+
+        // 4. Update Burst Particles
+        for (let i = app.particles.length - 1; i >= 0; i--) {
+            const pt = app.particles[i];
+            pt.life -= dt;
+            pt.vy += PHYSICS.GRAVITY * 0.5 * dt;
+            pt.mesh.position.x += pt.vx * dt;
+            pt.mesh.position.y += pt.vy * dt;
+            pt.mesh.position.z += pt.vz * dt;
+            pt.mesh.scale.setScalar(Math.max(0.01, pt.life * 1.8));
+            if (pt.life <= 0) {
+                app.scene.remove(pt.mesh);
+                app.particles.splice(i, 1);
+            }
+        }
+
+        // 5. Third-Person Follow Camera anchored on Local Player
+        const localMesh = app.playerMeshes.get(app.localId);
+        if (localMesh) {
+            const target = localMesh.group.position;
+            const horizDist = Math.cos(app.camPitch) * app.camDist;
+            const vertDist = Math.sin(app.camPitch) * app.camDist;
+
+            const desiredCamPos = new THREE.Vector3(
+                target.x + Math.sin(app.camYaw) * horizDist,
+                target.y + vertDist + 1.2,
+                target.z + Math.cos(app.camYaw) * horizDist
+            );
+
+            app.camera.position.lerp(desiredCamPos, Math.min(1, 12 * dt));
+            app.camera.lookAt(target.x, target.y + 1.1, target.z);
+        }
+
+        // 6. Refresh Scoreboard HUD every 250ms
+        hudAccumulator += dt;
+        if (hudAccumulator >= 0.25) {
+            hudAccumulator = 0;
+            updateScoreboardHUD();
+        }
+
+        app.renderer.render(app.scene, app.camera);
+    }
+
+    // ============================================================================
+    // 8. BOOTSTRAP ON WINDOW LOAD
+    // ============================================================================
+    window.onload = function () {
+        initLobbyUI();
+        initThreeJS();
+        initControls();
+        animate();
+    };
+    </script>
+</body>
+</html>
