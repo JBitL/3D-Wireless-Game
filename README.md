@@ -7,3 +7,5 @@ Most of index.html would be mostly made with AI, so do not expect any coding eff
 
 - P.S You may request your own index.html to be added, expect it to take days before it being applied.
 (It also isn't guaranteed, unless you're my friend :) )
+
+Uses nuelue.com as the website.
