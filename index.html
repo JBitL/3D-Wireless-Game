@@ -6,15 +6,16 @@
   <title>Highland Party 3D — Sunlit 3D Multiplayer Party Game</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
-      --ui-white: rgba(250, 253, 248, 0.94);
-      --ui-white-solid: #fafdf8;
-      --ink-dark: #1e293b;
-      --outline-color: #1e293b;
+      --ui-white: rgba(250, 253, 248, 0.95);
+      --ui-white-alt: #f2f7f0;
+      --ink-dark: #18231d;
+      --outline-color: #141a17;
       --meadow-green: #16a34a;
       --sky-blue: #0284c7;
       --warm-amber: #d97706;
@@ -114,19 +115,6 @@
       cursor: not-allowed;
     }
 
-    /* Outline Black Text Option for Titles */
-    body:not(.no-outline) .outline-title {
-      text-shadow:
-        -1.5px -1.5px 0 #1e293b,
-         1.5px -1.5px 0 #1e293b,
-        -1.5px  1.5px 0 #1e293b,
-         1.5px  1.5px 0 #1e293b,
-         0px    3px   0 #1e293b;
-    }
-    body.no-outline .outline-title {
-      text-shadow: 0 2px 10px rgba(30, 41, 59, 0.22);
-    }
-
     /* Character Turntable Transparent Canvas Wrapper */
     .turntable-canvas {
       background: transparent !important;
@@ -174,8 +162,8 @@
     }
 
     .touch-action-btn {
-      width: 84px;
-      height: 84px;
+      width: 82px;
+      height: 82px;
       border-radius: 9999px;
       touch-action: none;
       transition: transform 0.06s ease;
@@ -228,7 +216,7 @@
           HIGHLAND PARTY <span class="text-emerald-600">3D</span>
         </div>
         <div id="headerSubBadge" class="text-[11px] font-extrabold text-sky-700 mt-0.5">
-          Sunlit Meadow Edition • Max 4 Players
+          Sunlit Meadow • Local &amp; Room Code Multiplayer (Max 4)
         </div>
       </div>
     </div>
@@ -279,7 +267,7 @@
                 Choose Your Highland Contestants
               </h2>
             </div>
-            <span class="text-xs font-bold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-xl border border-slate-300">
+            <span id="heroSelectHint" class="text-xs font-bold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-xl border border-slate-300">
               Click a Player Slot below to assign
             </span>
           </div>
@@ -290,23 +278,95 @@
 
         <!-- 4 Contestant Slots (Max 4 Players) -->
         <div class="pt-3 border-t border-slate-200">
-          <div class="flex items-center justify-between mb-2">
+          <div class="flex flex-wrap items-center justify-between gap-1 mb-2">
             <span class="text-xs font-black uppercase tracking-wider text-slate-700">
               2. Party Roster (Max 4 Players)
             </span>
-            <span class="text-[11px] font-bold text-emerald-700">
-              P1: WASD/Arrows • P2: Arrows
-            </span>
+            <div class="flex items-center gap-1.5">
+              <span class="text-[11px] font-bold text-slate-600">Your Nickname:</span>
+              <input id="localNicknameInput" type="text" maxlength="12" value="Ranger" class="px-2 py-0.5 rounded-lg bg-white border border-slate-300 text-xs font-extrabold text-slate-900 w-24 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
           </div>
           <div id="playerSlotsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
         </div>
       </section>
 
-      <!-- RIGHT COLUMN (5 cols): AI DIFFICULTY + 6 MINIGAMES & PARTY CUP -->
-      <section class="lg:col-span-5 ui-card rounded-3xl p-4 sm:p-5 flex flex-col justify-between gap-4">
+      <!-- RIGHT COLUMN (5 cols): LOCAL SERVER & ROOM CODE + AI DIFFICULTY + 6 MINIGAMES -->
+      <section class="lg:col-span-5 ui-card rounded-3xl p-4 sm:p-5 flex flex-col justify-between gap-3.5">
         <div>
+          <!-- 0. LOCAL SERVER HOSTING & 4-CHAR ROOM CODE PANEL -->
+          <div class="mb-3.5 p-3 rounded-2xl bg-[#f2f7f0] border border-slate-300">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
+                <span>📡</span> Local Server &amp; Room Code
+              </span>
+              <span id="netStatusBadge" class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[10px] font-black uppercase">
+                Offline / Solo
+              </span>
+            </div>
+
+            <!-- Offline / Idle Controls: Host vs Join by Code -->
+            <div id="netIdleControls" class="space-y-2">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button id="hostServerBtn" type="button" class="btn-party flex-1 py-2 px-3 rounded-xl bg-sky-600 text-white text-xs font-extrabold flex items-center justify-center gap-1.5">
+                  <span>🏠</span> Host Local Server
+                </button>
+                <button id="openDirectLanBtn" type="button" class="btn-party py-2 px-2.5 rounded-xl bg-white text-slate-800 text-xs font-extrabold" title="Serverless WebRTC Offer/Answer">
+                  🔗 Direct P2P
+                </button>
+              </div>
+
+              <!-- Join by 4-Character Room Code -->
+              <div class="flex items-center gap-1.5">
+                <input id="joinCodeInput" type="text" maxlength="4" placeholder="CODE (e.g. PEAK)" class="flex-1 px-2.5 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-black uppercase tracking-widest text-slate-900 placeholder:font-semibold placeholder:tracking-normal focus:outline-none focus:ring-2 focus:ring-sky-500" />
+                <button id="joinCodeBtn" type="button" class="btn-party py-1.5 px-3.5 rounded-xl bg-emerald-500 text-white text-xs font-extrabold">
+                  Join Room
+                </button>
+              </div>
+
+              <!-- Live Open Local Servers Radar (Same-Device Tabs/Windows) -->
+              <div>
+                <div class="flex items-center justify-between text-[10px] font-extrabold text-slate-500 uppercase mb-1">
+                  <span>Open Local Servers (Live Radar)</span>
+                  <span id="radarCountLabel">0 active</span>
+                </div>
+                <div id="openServersList" class="max-h-20 overflow-y-auto space-y-1 pr-0.5">
+                  <div class="text-[11px] font-semibold text-slate-500 italic py-1">
+                    No local servers detected yet — host one or open a second tab!
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Active Hosted / Connected Room Panel -->
+            <div id="netActiveControls" class="hidden space-y-2">
+              <div class="flex items-center justify-between gap-2 bg-white rounded-xl p-2 border border-slate-300">
+                <div>
+                  <div class="text-[10px] font-extrabold uppercase text-slate-500" id="netRoleLabel">Hosting Local Room</div>
+                  <div class="font-display text-2xl font-bold tracking-widest text-sky-700 leading-none mt-0.5" id="activeRoomCodeDisplay">
+                    PEAK
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button id="copyRoomCodeBtn" type="button" class="btn-party py-1.5 px-2.5 rounded-xl bg-amber-300 text-slate-950 text-xs font-extrabold">
+                    📋 Copy
+                  </button>
+                  <button id="activeDirectLanBtn" type="button" class="btn-party py-1.5 px-2.5 rounded-xl bg-white text-slate-800 text-xs font-extrabold" title="Direct LAN WebRTC Link">
+                    🔗 P2P
+                  </button>
+                  <button id="leaveRoomBtn" type="button" class="btn-party py-1.5 px-2.5 rounded-xl bg-rose-500 text-white text-xs font-extrabold">
+                    Leave
+                  </button>
+                </div>
+              </div>
+              <div id="netPeerSummary" class="text-[11px] font-bold text-emerald-800">
+                Broadcasting on Local Radar &amp; P2P Room hp3d-room-PEAK
+              </div>
+            </div>
+          </div>
+
           <!-- AI Difficulty Selector -->
-          <div class="mb-4">
+          <div class="mb-3.5">
             <div class="flex items-center justify-between mb-1.5">
               <span class="text-xs font-black uppercase tracking-wider text-slate-700">
                 3. AI Bot Difficulty
@@ -316,32 +376,32 @@
               </span>
             </div>
             <div id="aiDifficultyButtons" class="grid grid-cols-4 gap-1.5">
-              <button type="button" data-diff="Easy" class="btn-party py-2 rounded-xl text-xs font-extrabold bg-white text-slate-800">Easy</button>
-              <button type="button" data-diff="Medium" class="btn-party py-2 rounded-xl text-xs font-extrabold bg-emerald-500 text-white">Medium</button>
-              <button type="button" data-diff="Hard" class="btn-party py-2 rounded-xl text-xs font-extrabold bg-white text-slate-800">Hard</button>
-              <button type="button" data-diff="Expert" class="btn-party py-2 rounded-xl text-xs font-extrabold bg-white text-slate-800">Expert</button>
+              <button type="button" data-diff="Easy" class="btn-party py-1.5 rounded-xl text-xs font-extrabold bg-white text-slate-800">Easy</button>
+              <button type="button" data-diff="Medium" class="btn-party py-1.5 rounded-xl text-xs font-extrabold bg-emerald-500 text-white">Medium</button>
+              <button type="button" data-diff="Hard" class="btn-party py-1.5 rounded-xl text-xs font-extrabold bg-white text-slate-800">Hard</button>
+              <button type="button" data-diff="Expert" class="btn-party py-1.5 rounded-xl text-xs font-extrabold bg-white text-slate-800">Expert</button>
             </div>
           </div>
 
           <!-- 6 Minigames Direct Launch Grid -->
           <div>
-            <div class="flex items-center justify-between mb-2">
+            <div class="flex items-center justify-between mb-1.5">
               <span class="text-xs font-black uppercase tracking-wider text-slate-700">
                 4. Quick-Play Any of 6 Minigames
               </span>
-              <span class="text-[11px] font-bold text-sky-700">Instant Start</span>
+              <span id="hostLaunchNote" class="text-[11px] font-bold text-sky-700">Instant Start</span>
             </div>
-            <div id="minigameCardsGrid" class="grid grid-cols-2 gap-2"></div>
+            <div id="minigameCardsGrid" class="grid grid-cols-2 gap-1.5"></div>
           </div>
         </div>
 
         <!-- Grand 6-Round Party Cup Button -->
-        <div class="pt-3 border-t border-slate-200">
-          <button id="startPartyCupBtn" class="btn-party w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 text-slate-950 font-display font-extrabold text-lg sm:text-xl flex items-center justify-center gap-2">
+        <div class="pt-2.5 border-t border-slate-200">
+          <button id="startPartyCupBtn" class="btn-party w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 text-slate-950 font-display font-extrabold text-lg flex items-center justify-center gap-2">
             <span>🏆</span>
             <span>Start 6-Round Party Cup!</span>
           </button>
-          <p class="text-[11px] text-center font-bold text-slate-600 mt-1.5">
+          <p id="cupFooterHint" class="text-[11px] text-center font-bold text-slate-600 mt-1">
             Play all 6 minigames back-to-back for the Highland Crown!
           </p>
         </div>
@@ -350,85 +410,119 @@
     </div>
   </main>
 
-  <!-- ==================== VIEW 2: IN-GAME HUD & TOUCH CONTROLS ==================== -->
-  <section id="gameHudView" class="hidden fixed inset-0 z-20 pointer-events-none flex flex-col justify-between pt-16 pb-3 px-3 sm:px-5">
-
-    <!-- Top-Center / Sub-Header Game Info Bar -->
-    <div class="w-full flex flex-wrap items-center justify-between gap-2">
-      <!-- Minigame Title & Objective -->
-      <div class="ui-card rounded-2xl px-3.5 py-2 pointer-events-auto flex items-center gap-2.5 max-w-full sm:max-w-md">
-        <span id="hudGameIcon" class="text-2xl">🌲</span>
-        <div class="min-w-0">
+  <!-- ==================== VIEW 2: IN-GAME HUD ==================== -->
+  <div id="gameHudView" class="hidden fixed inset-0 z-20 pointer-events-none flex flex-col justify-between pt-16 pb-3 px-3 sm:px-5">
+    <!-- Top Minigame Banner & Timer -->
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="ui-card rounded-2xl px-3.5 py-2 flex items-center gap-2.5">
+        <span id="hudGameIcon" class="text-2xl">🙈</span>
+        <div>
           <div class="flex items-center gap-2">
-            <span id="hudRoundTag" class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[10px] font-black uppercase">
-              SINGLE GAME
-            </span>
-            <h3 id="hudGameName" class="font-display text-sm sm:text-base font-bold text-slate-900 truncate">
-              Hide and Seek
-            </h3>
+            <span id="hudRoundTag" class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[10px] font-black uppercase">QUICK PLAY</span>
+            <span id="hudGameName" class="font-display text-sm sm:text-base font-bold text-slate-900">Hide and Seek</span>
           </div>
-          <div id="hudObjectiveText" class="text-xs font-bold text-slate-700 truncate">
-            Hiders: Run &amp; hide behind cover!
+          <div id="hudObjectiveText" class="text-xs font-extrabold text-sky-700 mt-0.5">
+            Hide behind cottages &amp; hedges!
           </div>
         </div>
       </div>
 
-      <!-- Center Timer Pill -->
-      <div class="ui-card rounded-2xl px-4 py-1.5 flex items-center gap-2 pointer-events-auto">
-        <span class="text-base">⏱️</span>
-        <span id="hudTimerValue" class="font-display text-xl sm:text-2xl font-bold text-slate-900 tabular-nums">45.0s</span>
-      </div>
-
-      <!-- Live Contestant Pills -->
-      <div id="hudPlayersStrip" class="flex items-center gap-1.5 flex-wrap pointer-events-auto"></div>
-    </div>
-
-    <!-- Center Alert Banner (Disaster Warning / Phase Shift) -->
-    <div id="centerAlertBanner" class="hidden self-center ui-card rounded-2xl px-5 py-2.5 text-center animate-pop">
-      <div id="centerAlertTitle" class="font-display text-lg sm:text-2xl font-bold text-amber-700">⚠️ METEOR SHOWER!</div>
-      <div id="centerAlertSub" class="text-xs font-extrabold text-slate-700">Avoid the red impact rings!</div>
-    </div>
-
-    <!-- Bottom Controls Row (Mobile Touch Joystick + Jump & Action Buttons) -->
-    <div id="touchControlsBar" class="hidden w-full flex items-end justify-between gap-3">
-      <!-- Left: Virtual Thumbstick -->
-      <div class="pointer-events-auto">
-        <div id="joystickBase">
-          <div id="joystickKnob"></div>
+      <div class="flex items-center gap-2">
+        <div id="hudPlayersStrip" class="hidden md:flex items-center gap-1.5"></div>
+        <div class="ui-card rounded-2xl px-3.5 py-2 flex items-center gap-1.5">
+          <span class="text-base">⏱️</span>
+          <span id="hudTimerValue" class="font-display text-lg sm:text-xl font-bold text-amber-600 tabular-nums">45.0s</span>
         </div>
       </div>
-
-      <!-- Right: Action & Jump Tactile Buttons -->
-      <div class="pointer-events-auto flex items-center gap-3">
-        <button id="touchActionBtn" class="btn-party touch-action-btn bg-amber-400 text-slate-950 font-display font-extrabold flex flex-col items-center justify-center">
-          <span class="text-xl leading-none">⚡</span>
-          <span class="text-xs mt-0.5">ACTION</span>
-        </button>
-        <button id="touchJumpBtn" class="btn-party touch-action-btn bg-emerald-500 text-white font-display font-extrabold flex flex-col items-center justify-center">
-          <span class="text-xl leading-none">⬆️</span>
-          <span class="text-xs mt-0.5">JUMP</span>
-        </button>
-      </div>
     </div>
-  </section>
 
-  <!-- ==================== OVERLAY: 3-SECOND MINIGAME INTRO CARD ==================== -->
+    <!-- Center Disaster / Event Alert Banner -->
+    <div id="centerAlertBanner" class="hidden mx-auto ui-card rounded-3xl px-5 py-3 text-center max-w-md animate-pop">
+      <div id="centerAlertTitle" class="font-display text-xl sm:text-2xl font-bold text-rose-600">☄️ METEOR SHOWER!</div>
+      <div id="centerAlertSub" class="text-xs font-extrabold text-slate-700 mt-0.5">Run out of the red ground rings!</div>
+    </div>
+
+    <div class="h-1"></div>
+  </div>
+
+  <!-- ==================== MOBILE / TABLET TOUCH CONTROLS ==================== -->
+  <div id="touchControlsBar" class="hidden fixed inset-x-0 bottom-0 z-30 px-4 pb-4 flex items-end justify-between pointer-events-none">
+    <!-- Left Virtual Joystick -->
+    <div id="joystickBase" class="pointer-events-auto">
+      <div id="joystickKnob"></div>
+    </div>
+
+    <!-- Right Jump & Action Dash Buttons -->
+    <div class="flex items-center gap-3 pointer-events-auto">
+      <button id="touchActionBtn" type="button" class="touch-action-btn btn-party bg-amber-400 text-slate-950 font-display font-extrabold flex flex-col items-center justify-center">
+        <span class="text-xl leading-none">⚡</span>
+        <span class="text-[11px] tracking-wider mt-0.5">DASH</span>
+      </button>
+      <button id="touchJumpBtn" type="button" class="touch-action-btn btn-party bg-emerald-400 text-slate-950 font-display font-extrabold flex flex-col items-center justify-center">
+        <span class="text-xl leading-none">⬆️</span>
+        <span class="text-[11px] tracking-wider mt-0.5">JUMP</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== OVERLAY: MINIGAME RULES & 3-2-1 INTRO ==================== -->
   <div id="introOverlay" class="hidden fixed inset-0 z-40 bg-sky-900/35 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="ui-card rounded-3xl max-w-md w-full p-6 text-center animate-pop">
+    <div class="ui-card rounded-3xl max-w-lg w-full p-5 sm:p-6 text-center animate-pop">
       <span id="introRoundBadge" class="inline-block px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black uppercase tracking-wider">
-        MINIGAME PREVIEW
+        MINIGAME SHOWDOWN
       </span>
-      <div id="introIcon" class="text-5xl my-2.5">🌋</div>
-      <h2 id="introTitle" class="font-display text-2xl sm:text-3xl font-bold text-slate-900">The Floor is Lava</h2>
-      <p id="introDesc" class="text-sm font-semibold text-slate-700 mt-2 leading-relaxed">
-        Climb the ancient mountain pillars as molten lava rises in waves!
+      <div id="introIcon" class="text-5xl my-2">🙈</div>
+      <h2 id="introTitle" class="font-display text-2xl sm:text-3xl font-bold text-slate-900">Hide and Seek</h2>
+      <p id="introDesc" class="text-xs sm:text-sm font-bold text-slate-700 mt-2 leading-relaxed">
+        Hiders get 8 seconds to sprint behind cottages, hedges, and hay bales before the Seeker hunts!
       </p>
-      <div class="mt-4 p-3 rounded-2xl bg-sky-50 border border-sky-200 text-xs font-extrabold text-sky-900" id="introControlsHint">
-        Move: WASD / Arrows • Jump: Space • Action/Dash: E / F
+      <div class="mt-3 p-2.5 rounded-2xl bg-[#f2f7f0] border border-slate-300 text-xs font-extrabold text-sky-800">
+        <span id="introControlsHint">Move: WASD / Arrows • Jump: Space • Dash: E / Shift / Action</span>
       </div>
       <div class="mt-4 flex items-center justify-center gap-2">
-        <span class="text-xs font-extrabold uppercase text-slate-500">Starting in</span>
-        <span id="introCountdownNum" class="font-display text-3xl font-bold text-emerald-600">3</span>
+        <span class="text-xs font-black uppercase tracking-widest text-slate-500">Starting in</span>
+        <span id="introCountdownNum" class="font-display text-4xl font-bold text-emerald-600">3</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: DIRECT LAN / SERVERLESS WEBRTC P2P EXCHANGE ==================== -->
+  <div id="directLanModal" class="hidden fixed inset-0 z-50 bg-sky-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="ui-card rounded-3xl max-w-lg w-full p-5 sm:p-6 animate-pop">
+      <div class="flex items-center justify-between mb-2">
+        <h3 class="font-display text-xl font-bold text-slate-900">🔗 Direct LAN / Serverless WebRTC</h3>
+        <button id="closeDirectLanBtn" type="button" class="btn-party px-2.5 py-1 rounded-xl bg-white text-xs font-extrabold">✕</button>
+      </div>
+      <p class="text-xs font-semibold text-slate-600 mb-3">
+        Connect two devices on local Wi-Fi or offline LAN without any internet signaling server by exchanging Offer &amp; Answer codes.
+      </p>
+
+      <div class="space-y-3">
+        <div class="p-3 rounded-2xl bg-[#f2f7f0] border border-slate-300">
+          <div class="text-xs font-black text-slate-800 mb-1">Step 1 (Host): Create &amp; Copy Connection Offer</div>
+          <div class="flex gap-2">
+            <button id="webrtcCreateOfferBtn" type="button" class="btn-party px-3 py-1.5 rounded-xl bg-sky-600 text-white text-xs font-extrabold">
+              Generate Offer
+            </button>
+            <button id="webrtcCopyOfferBtn" type="button" class="btn-party px-3 py-1.5 rounded-xl bg-amber-300 text-slate-950 text-xs font-extrabold">
+              📋 Copy Offer
+            </button>
+          </div>
+          <textarea id="webrtcOfferBox" rows="2" readonly placeholder="Click Generate Offer..." class="mt-2 w-full p-2 rounded-xl bg-white border border-slate-300 text-[10px] font-mono text-slate-800"></textarea>
+        </div>
+
+        <div class="p-3 rounded-2xl bg-[#f2f7f0] border border-slate-300">
+          <div class="text-xs font-black text-slate-800 mb-1">Step 2 (Client): Paste Host Offer &amp; Generate Answer</div>
+          <textarea id="webrtcRemoteInputBox" rows="2" placeholder="Paste Offer (if Client) OR Paste Client Answer (if Host)..." class="w-full p-2 rounded-xl bg-white border border-slate-300 text-[10px] font-mono text-slate-800"></textarea>
+          <div class="flex flex-wrap gap-2 mt-2">
+            <button id="webrtcAcceptOfferBtn" type="button" class="btn-party px-3 py-1.5 rounded-xl bg-emerald-500 text-white text-xs font-extrabold">
+              Client: Accept Offer &amp; Copy Answer
+            </button>
+            <button id="webrtcAcceptAnswerBtn" type="button" class="btn-party px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-extrabold">
+              Host: Finalize Client Answer
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -535,7 +629,7 @@
     const sfx = new HighlandSFX();
 
     /* =========================================================================
-       2. CHARACTER CATALOG, AI DIFFICULTIES & 6 MINIGAME DEFINITIONS
+       2. CHARACTER CATALOG, AI DIFFICULTIES, APP STATE & 6 MINIGAME DEFINITIONS
        ========================================================================= */
     const CHARACTERS = [
       {
@@ -550,7 +644,7 @@
         name: 'Byte',
         title: 'CRT Explorer',
         badgeColor: '#2563eb',
-        desc: 'Cobalt monitor head, glowing green pixel face, knit beanie & winter coat.'
+        desc: 'Beveled cobalt monitor head, glowing green pixel face, knit beanie & winter coat.'
       },
       {
         id: 'sunny',
@@ -570,40 +664,48 @@
 
     const AI_DIFFICULTIES = {
       Easy: {
-        label: 'Easy',
-        desc: 'Relaxed pace & slower reactions',
-        thinkInterval: 0.65,
         speedMult: 0.78,
-        jumpSkill: 0.45,
-        actionChance: 0.015,
-        foresight: 0.35
+        thinkInterval: 0.55,
+        foresight: 0.55,
+        jumpSkill: 0.58,
+        actionChance: 0.18,
+        wallSenseDist: 2.3,
+        playerSenseRadius: 10.0,
+        dangerReact: 0.65,
+        desc: 'Relaxed pace & gentle bot reactions'
       },
       Medium: {
-        label: 'Medium',
-        desc: 'Balanced speed & smart dodging',
-        thinkInterval: 0.35,
         speedMult: 0.92,
-        jumpSkill: 0.72,
-        actionChance: 0.04,
-        foresight: 0.65
+        thinkInterval: 0.34,
+        foresight: 0.85,
+        jumpSkill: 0.8,
+        actionChance: 0.42,
+        wallSenseDist: 2.9,
+        playerSenseRadius: 13.5,
+        dangerReact: 0.9,
+        desc: 'Balanced speed & smart dodging'
       },
       Hard: {
-        label: 'Hard',
-        desc: 'Agile jumping & aggressive chasing',
-        thinkInterval: 0.16,
-        speedMult: 1.03,
-        jumpSkill: 0.9,
-        actionChance: 0.08,
-        foresight: 0.88
+        speedMult: 1.04,
+        thinkInterval: 0.2,
+        foresight: 1.15,
+        jumpSkill: 0.94,
+        actionChance: 0.72,
+        wallSenseDist: 3.5,
+        playerSenseRadius: 16.5,
+        dangerReact: 1.15,
+        desc: 'Fast reflexes & tactical positioning'
       },
       Expert: {
-        label: 'Expert',
-        desc: 'Pro-level pathing, jukes & timing',
-        thinkInterval: 0.05,
-        speedMult: 1.12,
-        jumpSkill: 0.99,
-        actionChance: 0.14,
-        foresight: 1.0
+        speedMult: 1.14,
+        thinkInterval: 0.11,
+        foresight: 1.4,
+        jumpSkill: 1.0,
+        actionChance: 0.95,
+        wallSenseDist: 4.1,
+        playerSenseRadius: 20.0,
+        dangerReact: 1.35,
+        desc: 'Champion speed, sharp jumps & aggressive dashes'
       }
     };
 
@@ -611,439 +713,935 @@
       {
         id: 'hide_and_seek',
         name: 'Hide and Seek',
-        icon: '🌲',
+        icon: '🙈',
         duration: 45,
-        shortDesc: '1 Seeker hunts 3 Hiders in a sunlit hedge & cottage village.',
-        rules: 'Hiders get 8 seconds to hide behind cottages, hedges, and hay bales! Then the Seeker hunts using Action Tag Lunge!',
-        controls: 'Move: WASD / Arrows • Jump: Space • Tag / Sprint Burst: E / Action'
+        shortDesc: 'Hiders dash behind cottages & hedges before the Seeker hunts!',
+        rules: 'Hiders get 8 seconds to take cover behind cottages, hedges, and hay bales before the Seeker is unleashed!',
+        controls: 'Move: WASD / Arrows • Jump: Space • Speed Dash: E / Shift / Action'
       },
       {
         id: 'floor_is_lava',
         name: 'The Floor is Lava',
         icon: '🌋',
-        duration: 42,
-        shortDesc: 'Climb mountain stone pillars & spring pads above rising lava!',
-        rules: 'Molten lava rises in waves! Jump up the tiered highland spires and bounce pads to stay above the heat.',
-        controls: 'Move: WASD / Arrows • Jump: Space • Air Dash: E / Action'
+        duration: 45,
+        shortDesc: 'Climb tiered stone pillars & bounce pads as molten lava rises!',
+        rules: 'Molten lava rises across the valley! Leap up the tiered grassy spires and golden summit before the lava reaches you!',
+        controls: 'Move: WASD / Arrows • Jump: Space • Air Dash: E / Shift / Action'
       },
       {
         id: 'natural_disasters',
         name: 'Natural Disasters',
         icon: '🌪️',
         duration: 45,
-        shortDesc: 'Survive Meteors, Tornadoes, Blizzards & Flash Floods!',
-        rules: 'Watch the sky warnings! Dodge red meteor rings, flee the swirling tornado, shelter under roofs during blizzards, and climb high for floods!',
-        controls: 'Move: WASD / Arrows • Jump: Space • Dodge Dash: E / Action'
+        shortDesc: 'Survive Meteor Showers, Tornadoes, Blizzards & Flash Floods!',
+        rules: '4 waves of Highland hazards! Dodge red meteor rings, avoid the tornado vortex, shelter under the Gazebo in blizzards, and climb high during floods!',
+        controls: 'Move: WASD / Arrows • Jump: Space • Evade Dash: E / Shift / Action'
       },
       {
         id: 'hot_potato',
         name: 'Hot Potato',
         icon: '🥔',
         duration: 45,
-        shortDesc: 'Pass the ticking explosive potato before the fuse hits 0!',
-        rules: 'Don’t hold the glowing Hot Potato when the timer hits zero! Touch a rival or press Action Dash to pass it away.',
-        controls: 'Move: WASD / Arrows • Jump: Space • Pass Dash: E / Action'
+        shortDesc: 'Pass the glowing bomb! Carrier gets a speed burst; last standing wins.',
+        rules: 'The Hot Potato carrier gets a speed boost! Touch a rival or press Action Dash to pass the ticking bomb before the fuse hits 0!',
+        controls: 'Move: WASD / Arrows • Jump: Space • Pass Dash: E / Shift / Action'
       },
       {
         id: 'police_chase',
         name: 'Police Chase',
         icon: '🚓',
         duration: 45,
-        shortDesc: '1 Siren Officer chases 3 Runners collecting gold loot bags!',
-        rules: 'Runners grab golden coin bags around the hillside town while dodging the Siren Officer. Officer wins by tagging all Runners!',
-        controls: 'Move: WASD / Arrows • Jump: Space • Siren Boost / Evade Dash: E / Action'
+        shortDesc: '1 Sheriff with flashing siren chases Outlaws collecting gold loot bags!',
+        rules: 'Outlaws grab golden loot bags around the hillside town while dodging the Sheriff’s siren burst. Sheriff wins by catching all Outlaws!',
+        controls: 'Move: WASD / Arrows • Jump: Space • Siren Burst / Evade Dash: E / Shift / Action'
       },
       {
         id: 'king_of_summit',
         name: 'King of the Summit',
         icon: '👑',
         duration: 45,
-        shortDesc: 'Hold the Golden Crown atop the mountain peak to score 25 pts!',
-        rules: 'Climb the grassy mountain peak and grab the Golden Crown! Holding it earns +1 pt/sec. Dash into the leader to knock it loose!',
-        controls: 'Move: WASD / Arrows • Jump: Space • Bump Dash: E / Action'
+        shortDesc: 'Hold the golden crown zone atop the central peak while knocking rivals back!',
+        rules: 'Climb the grassy mountain peak and claim the Golden Crown! Holding it earns +1.2 pts/sec. Dash into the leader to knock them back and steal it!',
+        controls: 'Move: WASD / Arrows • Jump: Space • Knockback Dash: E / Shift / Action'
       }
     ];
 
+    const appState = {
+      view: 'lobby', // 'lobby' | 'game'
+      outlineEnabled: true,
+      touchVisible: ('ontouchstart' in window) || navigator.maxTouchPoints > 0,
+      aiDifficulty: 'Medium',
+      activeSlotIdx: 0,
+      isCupMode: false,
+      cupIndex: 0,
+      cupOrder: [],
+      slots: [
+        { label: 'Player 1', type: 'human_p1', charId: 'pip', nickname: 'Ranger', ownerId: null, score: 0 },
+        { label: 'Player 2', type: 'bot', charId: 'byte', nickname: '', ownerId: null, score: 0 },
+        { label: 'Player 3', type: 'bot', charId: 'sunny', nickname: '', ownerId: null, score: 0 },
+        { label: 'Player 4', type: 'bot', charId: 'bramble', nickname: '', ownerId: null, score: 0 }
+      ]
+    };
+
     /* =========================================================================
-       3. DETAILED 3D CHARACTER RIG BUILDER (SHARED BY TURNTABLE & ARENA)
+       2B. DUAL-LAYER SERVER NETWORK ENGINE (LOCAL RADAR + ROOM CODE + P2P)
+       ========================================================================= */
+    const SERVER_REGISTRY_KEY = 'hp3d_local_servers_v1';
+    const ROOM_WORDS = ['PEAK', 'VALE', 'MIST', 'PINE', 'FERN', 'CRAG', 'GLEN', 'HAWK', 'WOLF', 'STAR'];
+
+    function generateRoomCode() {
+      if (Math.random() < 0.45) {
+        return ROOM_WORDS[Math.floor(Math.random() * ROOM_WORDS.length)];
+      }
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      return code;
+    }
+
+    function copyTextFallback(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+      } catch (e) {}
+      ta.remove();
+    }
+
+    class ServerNetworkEngine {
+      constructor() {
+        this.clientId = 'cli_' + Math.random().toString(36).slice(2, 9);
+        this.mode = 'offline'; // 'offline' | 'host' | 'client'
+        this.roomCode = '';
+        this.channel = null;
+        this.peer = null;
+        this.peerReady = false;
+        this.hostConn = null;
+        this.clientConns = new Map();
+        this.remoteInputs = new Map();
+        this.mySlotIdx = 0;
+        this.radarTimer = null;
+        this.inputSendTimer = null;
+        this.stateBroadcastTimer = null;
+        this.manualRtc = null;
+        this.manualChannel = null;
+
+        this.startRadarLoop();
+        window.addEventListener('storage', (e) => {
+          if (e.key === SERVER_REGISTRY_KEY) this.renderOpenServersRadar();
+        });
+        window.addEventListener('beforeunload', () => {
+          if (this.mode === 'host') this.unregisterLocalRoom();
+        });
+      }
+
+      getLocalNickname() {
+        const el = document.getElementById('localNicknameInput');
+        const raw = el ? el.value.trim() : '';
+        return raw || 'Ranger';
+      }
+
+      readRegistry() {
+        try {
+          const data = JSON.parse(localStorage.getItem(SERVER_REGISTRY_KEY) || '{}');
+          const now = Date.now();
+          let changed = false;
+          for (const k of Object.keys(data)) {
+            if (now - data[k].updatedAt > 6500) {
+              delete data[k];
+              changed = true;
+            }
+          }
+          if (changed) localStorage.setItem(SERVER_REGISTRY_KEY, JSON.stringify(data));
+          return data;
+        } catch (e) {
+          return {};
+        }
+      }
+
+      publishLocalRoom() {
+        if (this.mode !== 'host' || !this.roomCode) return;
+        try {
+          const reg = this.readRegistry();
+          const activePlayers = appState.slots.filter(s => s.type !== 'empty').length;
+          reg[this.roomCode] = {
+            code: this.roomCode,
+            hostName: this.getLocalNickname(),
+            difficulty: appState.aiDifficulty,
+            players: activePlayers,
+            inGame: appState.view === 'game',
+            updatedAt: Date.now()
+          };
+          localStorage.setItem(SERVER_REGISTRY_KEY, JSON.stringify(reg));
+          this.renderOpenServersRadar();
+        } catch (e) {}
+      }
+
+      unregisterLocalRoom() {
+        if (!this.roomCode) return;
+        try {
+          const reg = this.readRegistry();
+          delete reg[this.roomCode];
+          localStorage.setItem(SERVER_REGISTRY_KEY, JSON.stringify(reg));
+        } catch (e) {}
+      }
+
+      startRadarLoop() {
+        this.renderOpenServersRadar();
+        this.radarTimer = setInterval(() => {
+          if (this.mode === 'host') this.publishLocalRoom();
+          else this.renderOpenServersRadar();
+        }, 2000);
+      }
+
+      renderOpenServersRadar() {
+        const list = document.getElementById('openServersList');
+        const countEl = document.getElementById('radarCountLabel');
+        if (!list || !countEl) return;
+
+        const reg = this.readRegistry();
+        const rooms = Object.values(reg).filter(r => r.code !== this.roomCode);
+        countEl.textContent = `${rooms.length} active`;
+
+        if (rooms.length === 0) {
+          list.innerHTML = `<div class="text-[11px] font-semibold text-slate-500 italic py-0.5">No open local servers found — host one or open another tab!</div>`;
+          return;
+        }
+
+        list.innerHTML = '';
+        rooms.forEach((rm) => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-xl border border-slate-300';
+          row.innerHTML = `
+            <div class="min-w-0">
+              <span class="font-display font-bold text-xs text-sky-700 tracking-wider">${rm.code}</span>
+              <span class="text-[11px] font-bold text-slate-800 ml-1.5">${rm.hostName}</span>
+              <span class="text-[10px] font-semibold text-slate-500 ml-1">(${rm.players}/4 • ${rm.difficulty})</span>
+            </div>
+            <button type="button" class="btn-party px-2.5 py-0.5 rounded-lg bg-emerald-500 text-white text-[11px] font-extrabold">
+              Join
+            </button>
+          `;
+          row.querySelector('button').addEventListener('click', () => {
+            sfx.click();
+            this.joinRoom(rm.code);
+          });
+          list.appendChild(row);
+        });
+      }
+
+      hostRoom() {
+        this.leaveRoom(true);
+        const code = generateRoomCode();
+        this.mode = 'host';
+        this.roomCode = code;
+        this.mySlotIdx = 0;
+
+        appState.slots[0].type = 'human_p1';
+        appState.slots[0].nickname = this.getLocalNickname();
+        appState.slots[0].ownerId = this.clientId;
+        appState.activeSlotIdx = 0;
+
+        if ('BroadcastChannel' in window) {
+          this.channel = new BroadcastChannel(`hp3d_chan_${code}`);
+          this.channel.onmessage = (ev) => this.handleHostMessage(ev.data, null);
+        }
+
+        this.initPeerAsHost(code);
+
+        this.publishLocalRoom();
+        this.startSyncLoops();
+        this.updateNetworkUI();
+        renderPlayerSlotsUI();
+        showToast(`📡 Hosting Local Server! Room Code: ${code}`);
+      }
+
+      initPeerAsHost(code) {
+        if (typeof Peer === 'undefined') return;
+        try {
+          this.peer = new Peer(`hp3d-room-${code}`, { debug: 0 });
+          this.peer.on('open', () => {
+            this.peerReady = true;
+            this.updateNetworkUI();
+          });
+          this.peer.on('connection', (conn) => {
+            conn.on('data', (msg) => this.handleHostMessage(msg, conn));
+            conn.on('close', () => this.handleClientDisconnect(conn.metadata?.clientId));
+          });
+          this.peer.on('error', () => {
+            this.peerReady = false;
+            this.updateNetworkUI();
+          });
+        } catch (e) {
+          this.peerReady = false;
+        }
+      }
+
+      joinRoom(rawCode) {
+        const code = (rawCode || '').trim().toUpperCase();
+        if (code.length !== 4) {
+          showToast('⚠️ Enter a 4-character Room Code (e.g. PEAK)');
+          return;
+        }
+
+        this.leaveRoom(true);
+        this.mode = 'client';
+        this.roomCode = code;
+        this.mySlotIdx = -1;
+
+        const joinPayload = {
+          type: 'join_request',
+          clientId: this.clientId,
+          nickname: this.getLocalNickname(),
+          charId: appState.slots[0].charId
+        };
+
+        if ('BroadcastChannel' in window) {
+          this.channel = new BroadcastChannel(`hp3d_chan_${code}`);
+          this.channel.onmessage = (ev) => this.handleClientMessage(ev.data);
+          this.channel.postMessage(joinPayload);
+        }
+
+        if (typeof Peer !== 'undefined') {
+          try {
+            this.peer = new Peer({ debug: 0 });
+            this.peer.on('open', () => {
+              const conn = this.peer.connect(`hp3d-room-${code}`, { reliable: true });
+              conn.on('open', () => {
+                this.hostConn = conn;
+                this.peerReady = true;
+                conn.send(joinPayload);
+                this.updateNetworkUI();
+              });
+              conn.on('data', (msg) => this.handleClientMessage(msg));
+              conn.on('close', () => {
+                showToast('🔌 Disconnected from Host server.');
+                this.leaveRoom();
+              });
+            });
+            this.peer.on('error', () => {
+              this.peerReady = false;
+              this.updateNetworkUI();
+            });
+          } catch (e) {}
+        }
+
+        this.startSyncLoops();
+        this.updateNetworkUI();
+        showToast(`🔎 Connecting to Room ${code}...`);
+      }
+
+      leaveRoom(silent = false) {
+        if (this.mode === 'host') this.unregisterLocalRoom();
+        if (this.channel) {
+          if (this.mode === 'client') {
+            this.channel.postMessage({ type: 'client_leave', clientId: this.clientId });
+          } else {
+            this.channel.postMessage({ type: 'host_closed' });
+          }
+          this.channel.close();
+          this.channel = null;
+        }
+        if (this.peer) {
+          try { this.peer.destroy(); } catch (e) {}
+          this.peer = null;
+        }
+        if (this.manualRtc) {
+          try { this.manualRtc.close(); } catch (e) {}
+          this.manualRtc = null;
+          this.manualChannel = null;
+        }
+        clearInterval(this.inputSendTimer);
+        clearInterval(this.stateBroadcastTimer);
+        this.clientConns.clear();
+        this.remoteInputs.clear();
+        this.hostConn = null;
+        this.peerReady = false;
+        this.mode = 'offline';
+        this.roomCode = '';
+        this.mySlotIdx = 0;
+
+        appState.slots.forEach((s) => {
+          if (s.type === 'remote') {
+            s.type = 'bot';
+            s.ownerId = null;
+            s.nickname = '';
+          }
+        });
+        appState.slots[0].type = 'human_p1';
+
+        this.updateNetworkUI();
+        renderPlayerSlotsUI();
+        if (!silent) showToast('Returned to Offline / Local mode.');
+      }
+
+      sendToHost(msg) {
+        if (this.channel) this.channel.postMessage(msg);
+        if (this.hostConn && this.hostConn.open) this.hostConn.send(msg);
+        if (this.manualChannel && this.manualChannel.readyState === 'open') {
+          this.manualChannel.send(JSON.stringify(msg));
+        }
+      }
+
+      broadcastToClients(msg) {
+        if (this.channel) this.channel.postMessage(msg);
+        this.clientConns.forEach((conn) => {
+          if (conn && conn.open) conn.send(msg);
+        });
+        if (this.manualChannel && this.manualChannel.readyState === 'open') {
+          this.manualChannel.send(JSON.stringify(msg));
+        }
+      }
+
+      handleHostMessage(msg, conn) {
+        if (!msg || this.mode !== 'host') return;
+
+        if (msg.type === 'join_request') {
+          if (conn) {
+            conn.metadata = { clientId: msg.clientId };
+            this.clientConns.set(msg.clientId, conn);
+          }
+
+          let slotIdx = appState.slots.findIndex(s => s.ownerId === msg.clientId);
+          if (slotIdx === -1) {
+            slotIdx = appState.slots.findIndex((s, i) => i > 0 && s.type === 'empty');
+            if (slotIdx === -1) {
+              slotIdx = appState.slots.findIndex((s, i) => i > 0 && s.type === 'bot');
+            }
+          }
+
+          if (slotIdx === -1) {
+            const fullMsg = { type: 'join_rejected', targetId: msg.clientId, reason: 'Room is full (4/4)!' };
+            if (conn && conn.open) conn.send(fullMsg);
+            else if (this.channel) this.channel.postMessage(fullMsg);
+            return;
+          }
+
+          const slot = appState.slots[slotIdx];
+          slot.type = 'remote';
+          slot.ownerId = msg.clientId;
+          slot.nickname = msg.nickname || `Player ${slotIdx + 1}`;
+          slot.charId = msg.charId || slot.charId;
+
+          const welcome = {
+            type: 'join_accepted',
+            targetId: msg.clientId,
+            slotIdx,
+            roomCode: this.roomCode,
+            slots: appState.slots,
+            aiDifficulty: appState.aiDifficulty
+          };
+          this.broadcastToClients(welcome);
+          this.broadcastLobbySync();
+          this.publishLocalRoom();
+          renderPlayerSlotsUI();
+          showToast(`🎉 ${slot.nickname} joined Room ${this.roomCode} as P${slotIdx + 1}!`);
+
+        } else if (msg.type === 'client_profile') {
+          const slot = appState.slots.find(s => s.ownerId === msg.clientId);
+          if (slot) {
+            if (msg.charId) slot.charId = msg.charId;
+            if (msg.nickname) slot.nickname = msg.nickname;
+            this.broadcastLobbySync();
+            renderPlayerSlotsUI();
+          }
+
+        } else if (msg.type === 'client_input') {
+          const slotIdx = appState.slots.findIndex(s => s.ownerId === msg.clientId);
+          if (slotIdx >= 0) {
+            this.remoteInputs.set(slotIdx, {
+              vx: msg.vx || 0,
+              vz: msg.vz || 0,
+              jump: Boolean(msg.jump),
+              action: Boolean(msg.action)
+            });
+          }
+
+        } else if (msg.type === 'client_leave') {
+          this.handleClientDisconnect(msg.clientId);
+        }
+      }
+
+      handleClientDisconnect(clientId) {
+        if (!clientId) return;
+        this.clientConns.delete(clientId);
+        const slot = appState.slots.find(s => s.ownerId === clientId);
+        if (slot) {
+          const oldName = slot.nickname || slot.label;
+          slot.type = 'bot';
+          slot.ownerId = null;
+          slot.nickname = '';
+          this.broadcastLobbySync();
+          this.publishLocalRoom();
+          renderPlayerSlotsUI();
+          showToast(`👋 ${oldName} left the room (replaced by AI Bot).`);
+        }
+      }
+
+      handleClientMessage(msg) {
+        if (!msg || this.mode !== 'client') return;
+
+        if (msg.type === 'join_accepted' && msg.targetId === this.clientId) {
+          this.mySlotIdx = msg.slotIdx;
+          appState.activeSlotIdx = msg.slotIdx;
+          appState.slots = msg.slots;
+          appState.aiDifficulty = msg.aiDifficulty || appState.aiDifficulty;
+          this.updateNetworkUI();
+          renderPlayerSlotsUI();
+          showToast(`✅ Joined Room ${msg.roomCode} as Player ${msg.slotIdx + 1}!`);
+
+        } else if (msg.type === 'join_rejected' && msg.targetId === this.clientId) {
+          showToast(`❌ ${msg.reason}`);
+          this.leaveRoom(true);
+
+        } else if (msg.type === 'lobby_sync') {
+          appState.slots = msg.slots;
+          appState.aiDifficulty = msg.aiDifficulty;
+          if (this.mySlotIdx >= 0) appState.activeSlotIdx = this.mySlotIdx;
+          renderPlayerSlotsUI();
+          this.updateNetworkUI();
+
+        } else if (msg.type === 'start_minigame') {
+          appState.isCupMode = msg.isCupMode;
+          appState.cupIndex = msg.cupIndex;
+          appState.cupOrder = msg.cupOrder;
+          appState.slots = msg.slots;
+          launchMinigame(msg.mgId, true);
+
+        } else if (msg.type === 'world_snapshot') {
+          applyClientWorldSnapshot(msg);
+
+        } else if (msg.type === 'round_results') {
+          applyClientRoundResults(msg);
+
+        } else if (msg.type === 'return_lobby') {
+          returnToLobby(true);
+
+        } else if (msg.type === 'host_closed') {
+          showToast('🏠 Host closed the room.');
+          this.leaveRoom(true);
+        }
+      }
+
+      broadcastLobbySync() {
+        if (this.mode !== 'host') return;
+        this.broadcastToClients({
+          type: 'lobby_sync',
+          slots: appState.slots,
+          aiDifficulty: appState.aiDifficulty
+        });
+      }
+
+      startSyncLoops() {
+        clearInterval(this.inputSendTimer);
+        clearInterval(this.stateBroadcastTimer);
+
+        this.inputSendTimer = setInterval(() => {
+          if (this.mode !== 'client' || appState.view !== 'game') return;
+          const ctrl = getHumanMoveInput('human_p1');
+          this.sendToHost({
+            type: 'client_input',
+            clientId: this.clientId,
+            vx: ctrl.vx,
+            vz: ctrl.vz,
+            jump: ctrl.jump,
+            action: ctrl.action
+          });
+        }, 33);
+
+        this.stateBroadcastTimer = setInterval(() => {
+          if (this.mode !== 'host' || appState.view !== 'game') return;
+          const md = gameWorld.mgData || {};
+          this.broadcastToClients({
+            type: 'world_snapshot',
+            phase: gameWorld.phase,
+            phaseTimer: gameWorld.phaseTimer,
+            objective: document.getElementById('hudObjectiveText')?.textContent || '',
+            players: gameWorld.players.map(p => ({
+              slotIdx: p.slotIdx,
+              x: p.x,
+              y: p.y,
+              z: p.z,
+              vx: p.vx,
+              vz: p.vz,
+              yaw: p.rigObj.root.rotation.y,
+              alive: p.alive,
+              score: p.slotRef.score,
+              roundPoints: p.roundPoints
+            })),
+            hazards: {
+              lavaY: md.lavaY ?? -0.5,
+              floodY: md.floodY ?? -0.8,
+              tornadoX: md.tornadoX ?? 0,
+              tornadoZ: md.tornadoZ ?? -14,
+              tornadoVis: md.tornado ? md.tornado.visible : false,
+              holderIdx: md.holderIdx ?? -1,
+              crownHolderIdx: md.crownHolderIdx ?? -1,
+              crownX: md.crownX ?? 0,
+              crownY: md.crownY ?? 5.4,
+              crownZ: md.crownZ ?? 0
+            }
+          });
+        }, 40);
+      }
+
+      async createDirectOffer() {
+        this.leaveRoom(true);
+        this.mode = 'host';
+        this.roomCode = generateRoomCode();
+        this.mySlotIdx = 0;
+        appState.slots[0].type = 'human_p1';
+        appState.slots[0].ownerId = this.clientId;
+        appState.slots[0].nickname = this.getLocalNickname();
+
+        const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+        this.manualRtc = pc;
+        const dc = pc.createDataChannel('hp3d_lan');
+        this.manualChannel = dc;
+        dc.onmessage = (e) => this.handleHostMessage(JSON.parse(e.data), null);
+        dc.onopen = () => {
+          showToast('🔗 Direct LAN Client connected!');
+          this.broadcastLobbySync();
+        };
+
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        await new Promise((resolve) => {
+          if (pc.iceGatheringState === 'complete') resolve();
+          else pc.onicegatheringstatechange = () => {
+            if (pc.iceGatheringState === 'complete') resolve();
+          };
+          setTimeout(resolve, 1500);
+        });
+
+        this.publishLocalRoom();
+        this.startSyncLoops();
+        this.updateNetworkUI();
+        renderPlayerSlotsUI();
+        return btoa(JSON.stringify(pc.localDescription));
+      }
+
+      async acceptDirectOffer(encodedOffer) {
+        const desc = JSON.parse(atob(encodedOffer.trim()));
+        this.leaveRoom(true);
+        this.mode = 'client';
+        this.roomCode = 'LAN1';
+
+        const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+        this.manualRtc = pc;
+        pc.ondatachannel = (ev) => {
+          this.manualChannel = ev.channel;
+          this.manualChannel.onmessage = (e) => this.handleClientMessage(JSON.parse(e.data));
+          this.manualChannel.onopen = () => {
+            this.sendToHost({
+              type: 'join_request',
+              clientId: this.clientId,
+              nickname: this.getLocalNickname(),
+              charId: appState.slots[0].charId
+            });
+            showToast('🔗 Connected to Direct LAN Host!');
+          };
+        };
+
+        await pc.setRemoteDescription(desc);
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        await new Promise((resolve) => {
+          if (pc.iceGatheringState === 'complete') resolve();
+          else pc.onicegatheringstatechange = () => {
+            if (pc.iceGatheringState === 'complete') resolve();
+          };
+          setTimeout(resolve, 1500);
+        });
+
+        this.startSyncLoops();
+        this.updateNetworkUI();
+        return btoa(JSON.stringify(pc.localDescription));
+      }
+
+      async finalizeDirectAnswer(encodedAnswer) {
+        if (!this.manualRtc) return;
+        const desc = JSON.parse(atob(encodedAnswer.trim()));
+        await this.manualRtc.setRemoteDescription(desc);
+        showToast('✅ Direct LAN handshake complete!');
+      }
+
+      updateNetworkUI() {
+        const badge = document.getElementById('netStatusBadge');
+        const idleBox = document.getElementById('netIdleControls');
+        const activeBox = document.getElementById('netActiveControls');
+        const roleLabel = document.getElementById('netRoleLabel');
+        const codeDisp = document.getElementById('activeRoomCodeDisplay');
+        const peerSum = document.getElementById('netPeerSummary');
+        const cupBtn = document.getElementById('startPartyCupBtn');
+        const launchNote = document.getElementById('hostLaunchNote');
+
+        if (this.mode === 'offline') {
+          badge.textContent = 'Offline / Local';
+          badge.className = 'px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[10px] font-black uppercase';
+          idleBox.classList.remove('hidden');
+          activeBox.classList.add('hidden');
+          cupBtn.disabled = false;
+          launchNote.textContent = 'Instant Start';
+        } else if (this.mode === 'host') {
+          badge.textContent = `Hosting • ${this.roomCode}`;
+          badge.className = 'px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 border border-sky-300 text-[10px] font-black uppercase';
+          idleBox.classList.add('hidden');
+          activeBox.classList.remove('hidden');
+          roleLabel.textContent = 'Hosting Local Server — Share Code:';
+          codeDisp.textContent = this.roomCode;
+          const remoteCount = appState.slots.filter(s => s.type === 'remote').length;
+          peerSum.textContent = `Local Radar Active • ${remoteCount} Remote Player(s) • P2P ${this.peerReady ? 'Online' : 'LAN Ready'}`;
+          cupBtn.disabled = false;
+          launchNote.textContent = 'Host Controls Start';
+        } else {
+          badge.textContent = `Joined • ${this.roomCode}`;
+          badge.className = 'px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-black uppercase';
+          idleBox.classList.add('hidden');
+          activeBox.classList.remove('hidden');
+          roleLabel.textContent = this.mySlotIdx >= 0 ? `Connected as Player ${this.mySlotIdx + 1}` : 'Connecting to Room...';
+          codeDisp.textContent = this.roomCode;
+          peerSum.textContent = 'Pick your 3D Hero on the left — Host launches the minigame!';
+          cupBtn.disabled = true;
+          launchNote.textContent = 'Waiting for Host...';
+        }
+      }
+    }
+
+    const serverNet = new ServerNetworkEngine();
+
+    /* =========================================================================
+       3. DETAILED 3D CHARACTER RIG BUILDER (4 HEROES)
        ========================================================================= */
     function buildDetailedCharacterRig(charId) {
       const root = new THREE.Group();
-      const bodyPivot = new THREE.Group();
-      root.add(bodyPivot);
+      const parts = {
+        bodyPivot: new THREE.Group(),
+        headGroup: new THREE.Group(),
+        legL: null,
+        legR: null,
+        armL: null,
+        armR: null
+      };
+      root.add(parts.bodyPivot);
 
-      const mat = (hex, rough = 0.55, metal = 0.08, emissive = 0x000000, emInt = 0) =>
+      const mat = (hex, rough = 0.55, metal = 0.08, emissive = 0x000000, emissiveInt = 0) =>
         new THREE.MeshStandardMaterial({
           color: hex,
           roughness: rough,
           metalness: metal,
           emissive,
-          emissiveIntensity: emInt,
+          emissiveIntensity: emissiveInt,
           flatShading: true
         });
 
-      const parts = {
-        bodyPivot,
-        headGroup: new THREE.Group(),
-        legL: new THREE.Group(),
-        legR: new THREE.Group(),
-        armL: new THREE.Group(),
-        armR: new THREE.Group(),
-        tailOrExtra: null
-      };
-
-      // Helper to add expressive 3D eyes with sclera, colored iris, and white shine dot
-      function addExpressiveEyes(parent, y, z, spacing = 0.16, irisHex = 0x1e293b, browHex = 0x451a03) {
-        [-1, 1].forEach((side) => {
-          const eyeGroup = new THREE.Group();
-          eyeGroup.position.set(side * spacing, y, z);
-
-          const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 10), mat(0xffffff, 0.2));
-          sclera.scale.set(0.95, 1.15, 0.65);
-
-          const iris = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 10), mat(irisHex, 0.2));
-          iris.position.set(0, -0.005, 0.032);
-
-          const shine = new THREE.Mesh(new THREE.SphereGeometry(0.02, 6, 6), mat(0xffffff, 0.1, 0, 0xffffff, 0.6));
-          shine.position.set(0.02, 0.022, 0.072);
-
-          const brow = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.038, 0.05), mat(browHex, 0.7));
-          brow.position.set(0, 0.115, 0.035);
-          brow.rotation.z = side * -0.1;
-
-          eyeGroup.add(sclera, iris, shine, brow);
-          parent.add(eyeGroup);
-        });
-      }
-
       if (charId === 'pip') {
-        // --- 1. PIP THE MEADOW SCOUT ---
-        const tunicGreen = mat(0x16a34a, 0.65);
-        const tunicLight = mat(0x22c55e, 0.6);
-        const leather = mat(0x78350f, 0.6);
-        const brass = mat(0xfbbf24, 0.3, 0.6);
-        const skin = mat(0xfed7aa, 0.65);
+        // --- PIP: MEADOW SCOUT ---
+        const tunic = mat(0x16a34a, 0.65);
+        const trimGold = mat(0xfbbf24, 0.4);
+        const skin = mat(0xfed7aa, 0.7);
         const scarfRed = mat(0xef4444, 0.6);
-        const pantsDark = mat(0x334155, 0.75);
+        const bootBrown = mat(0x78350f, 0.7);
 
-        // Articulated Legs + Hiking Boots
-        [-1, 1].forEach((side) => {
-          const legG = side === -1 ? parts.legL : parts.legR;
-          legG.position.set(side * 0.19, 0.56, 0);
-          const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.1, 0.34, 8), pantsDark);
-          thigh.position.y = -0.16;
-          const boot = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.34), leather);
-          boot.position.set(0, -0.43, 0.04);
-          const sole = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.06, 0.36), mat(0x1e293b, 0.8));
-          sole.position.set(0, -0.53, 0.04);
-          legG.add(thigh, boot, sole);
-          bodyPivot.add(legG);
-        });
+        parts.legL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.54, 0.26), bootBrown);
+        parts.legL.position.set(-0.2, 0.27, 0);
+        parts.legR = parts.legL.clone();
+        parts.legR.position.x = 0.2;
 
-        // Sculpted Tunic Torso + Belt + Adventure Backpack
-        const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.76, 10), tunicGreen);
-        torso.position.y = 0.94;
-        const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.37, 0.12, 10), leather);
-        belt.position.y = 0.68;
-        const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.08), brass);
-        buckle.position.set(0, 0.68, 0.35);
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.76, 0.48), tunic);
+        torso.position.y = 0.9;
+        const belt = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.12, 0.52), trimGold);
+        belt.position.y = 0.65;
+        const pack = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.48, 0.26), bootBrown);
+        pack.position.set(0, 0.94, -0.34);
 
-        // Red Neckerchief
-        const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.075, 8, 16), scarfRed);
+        const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.09, 8, 16), scarfRed);
         scarf.rotation.x = Math.PI / 2;
-        scarf.position.y = 1.31;
-        const knot = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.28, 5), scarfRed);
-        knot.position.set(0, 1.18, 0.31);
-        knot.rotation.x = 0.2;
+        scarf.position.y = 1.3;
 
-        // Adventure Backpack + Bedroll
-        const pack = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.54, 0.28), leather);
-        pack.position.set(0, 0.96, -0.34);
-        const bedroll = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.56, 10), mat(0xfde68a, 0.7));
-        bedroll.rotation.z = Math.PI / 2;
-        bedroll.position.set(0, 1.28, -0.34);
+        parts.armL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.54, 0.2), tunic);
+        parts.armL.position.set(-0.46, 0.94, 0);
+        parts.armR = parts.armL.clone();
+        parts.armR.position.x = 0.46;
 
-        bodyPivot.add(torso, belt, buckle, scarf, knot, pack, bedroll);
+        parts.headGroup.position.set(0, 1.62, 0);
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.54, 0.56), skin);
+        const eyeMat = mat(0x1e293b, 0.3);
+        const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, 0.06), eyeMat);
+        eyeL.position.set(-0.14, 0.02, 0.28);
+        const eyeR = eyeL.clone();
+        eyeR.position.x = 0.14;
 
-        // Articulated Arms + Gloves
-        [-1, 1].forEach((side) => {
-          const armG = side === -1 ? parts.armL : parts.armR;
-          armG.position.set(side * 0.43, 1.24, 0);
-          const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.09, 0.38, 8), tunicLight);
-          sleeve.position.y = -0.18;
-          const glove = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), leather);
-          glove.position.y = -0.42;
-          armG.add(sleeve, glove);
-          bodyPivot.add(armG);
-        });
+        // Feathered Ranger Cap
+        const capBrim = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.08, 0.76), tunic);
+        capBrim.position.set(0, 0.28, 0.06);
+        const capDome = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.24, 0.58), tunic);
+        capDome.position.y = 0.38;
+        const feather = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.36, 0.14), trimGold);
+        feather.position.set(0.32, 0.46, -0.06);
+        feather.rotation.z = -0.25;
 
-        // Head + Expressive Eyes + Feathered Ranger Cap
-        parts.headGroup.position.set(0, 1.66, 0);
-        const head = new THREE.Mesh(new THREE.SphereGeometry(0.35, 14, 12), skin);
-        const nose = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), mat(0xfdba74, 0.6));
-        nose.position.set(0, -0.03, 0.34);
-        addExpressiveEyes(parts.headGroup, 0.03, 0.31, 0.14, 0x15803d, 0x78350f);
-
-        const cap = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.56, 10), tunicGreen);
-        cap.position.set(0, 0.34, -0.04);
-        cap.rotation.x = -0.22;
-        const capBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.44, 0.07, 12), tunicLight);
-        capBrim.position.set(0, 0.18, 0.03);
-        const feather = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.38, 0.12), mat(0xfbbf24, 0.4));
-        feather.position.set(0.32, 0.38, -0.05);
-        feather.rotation.z = -0.35;
-
-        parts.headGroup.add(head, nose, cap, capBrim, feather);
-        bodyPivot.add(parts.headGroup);
+        parts.headGroup.add(head, eyeL, eyeR, capBrim, capDome, feather);
+        parts.bodyPivot.add(parts.legL, parts.legR, torso, belt, pack, scarf, parts.armL, parts.armR, parts.headGroup);
 
       } else if (charId === 'byte') {
-        // --- 2. BYTE THE CRT EXPLORER (Inspired by the Pixel CRT Character!) ---
-        const coatCamel = mat(0xcfaf86, 0.72);
-        const coatLight = mat(0xe5c9a6, 0.7);
-        const beanieOat = mat(0xdfc5a2, 0.75);
-        const cuffWhite = mat(0xffffff, 0.5);
-        const monitorBlue = mat(0x2563eb, 0.4, 0.25);
-        const screenGreen = mat(0x16a34a, 0.25, 0.1, 0x15803d, 0.35);
-        const bootBrown = mat(0x7c5836, 0.65);
-        const toggleWood = mat(0x4a321f, 0.7);
+        // --- BYTE: CRT EXPLORER (WINTER COAT + BEANIE + COFFEE CUP) ---
+        const coatBeige = mat(0xe7d5b8, 0.75);
+        const coatDarkCuff = mat(0x8c6b45, 0.8);
+        const mittenWhite = mat(0xf8fafc, 0.65);
+        const monitorBlue = mat(0x2563eb, 0.45, 0.2);
+        const screenGreen = mat(0x15803d, 0.25, 0.1, 0x22c55e, 0.35);
+        const pixelWhite = mat(0xffffff, 0.1, 0.1, 0xffffff, 0.85);
+        const mugBrown = mat(0x78350f, 0.5);
 
-        // Legs + Chestnut Winter Boots
-        [-1, 1].forEach((side) => {
-          const legG = side === -1 ? parts.legL : parts.legR;
-          legG.position.set(side * 0.2, 0.52, 0);
-          const pant = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.26, 0.22), mat(0x334155, 0.8));
-          pant.position.y = -0.12;
-          const furTrim = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.28), cuffWhite);
-          furTrim.position.set(0, -0.28, 0.02);
-          const boot = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.2, 0.34), bootBrown);
-          boot.position.set(0, -0.41, 0.04);
-          legG.add(pant, furTrim, boot);
-          bodyPivot.add(legG);
-        });
+        // White-cuffed snow boots
+        parts.legL = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.52, 0.3), mittenWhite);
+        parts.legL.position.set(-0.2, 0.26, 0);
+        parts.legR = parts.legL.clone();
+        parts.legR.position.x = 0.2;
 
-        // Camel Winter Coat + Lapels + Wooden Toggle Buttons
-        const coat = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.76, 0.54), coatCamel);
-        coat.position.y = 0.88;
-        const lapelL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.08), coatLight);
-        lapelL.position.set(-0.22, 1.18, 0.27);
-        lapelL.rotation.z = -0.25;
-        const lapelR = lapelL.clone();
-        lapelR.position.x = 0.22;
-        lapelR.rotation.z = 0.25;
+        // Beige Winter Coat + Buttons
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.78, 0.54), coatBeige);
+        torso.position.y = 0.88;
+        const btn1 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.06), coatDarkCuff);
+        btn1.position.set(0, 1.02, 0.28);
+        const btn2 = btn1.clone();
+        btn2.position.y = 0.78;
 
-        const toggle1 = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.07, 0.08), toggleWood);
-        toggle1.position.set(0, 0.96, 0.28);
-        const toggle2 = toggle1.clone();
-        toggle2.position.y = 0.76;
+        // Left Arm with Dark Brown Cuff + White Mitten + Coffee Mug
+        parts.armL = new THREE.Group();
+        parts.armL.position.set(-0.5, 1.15, 0);
+        const sleeveL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.42, 0.24), coatBeige);
+        sleeveL.position.y = -0.18;
+        const cuffL = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.14, 0.26), coatDarkCuff);
+        cuffL.position.y = -0.42;
+        const gloveL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, 0.22), mittenWhite);
+        gloveL.position.y = -0.56;
+        const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.11, 0.22, 10), mugBrown);
+        mug.position.set(-0.04, -0.56, 0.2);
+        const coffeeTop = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.03, 10), mittenWhite);
+        coffeeTop.position.set(-0.04, -0.45, 0.2);
+        parts.armL.add(sleeveL, cuffL, gloveL, mug, coffeeTop);
 
-        bodyPivot.add(coat, lapelL, lapelR, toggle1, toggle2);
+        // Right Arm with White Mitten
+        parts.armR = new THREE.Group();
+        parts.armR.position.set(0.5, 1.15, 0);
+        const sleeveR = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.48, 0.24), coatBeige);
+        sleeveR.position.y = -0.22;
+        const gloveR = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, 0.22), mittenWhite);
+        gloveR.position.y = -0.52;
+        parts.armR.add(sleeveR, gloveR);
 
-        // Articulated Coat Sleeves + White Mittens
-        [-1, 1].forEach((side) => {
-          const armG = side === -1 ? parts.armL : parts.armR;
-          armG.position.set(side * 0.52, 1.18, 0);
-          const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.38, 0.22), coatCamel);
-          sleeve.position.y = -0.18;
-          const mittenCuff = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.08, 0.24), cuffWhite);
-          mittenCuff.position.y = -0.39;
-          const mitten = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), cuffWhite);
-          mitten.position.y = -0.46;
-          armG.add(sleeve, mittenCuff, mitten);
-          bodyPivot.add(armG);
-        });
-
-        // Cobalt Monitor Head + Glowing Green CRT Screen + White Pixel Face + Knit Beanie
+        // Beveled Cobalt CRT Monitor Head + Glowing Green Pixel Face
         parts.headGroup.position.set(0, 1.66, 0);
-        const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.74, 0.64), monitorBlue);
-        const crtBack = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.52, 0.32), mat(0x1d4ed8, 0.5));
-        crtBack.position.z = -0.34;
-        const screen = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.54, 0.06), screenGreen);
-        screen.position.z = 0.31;
-
-        // Crisp White Pixelated Smiling Face on CRT Screen
-        const pxMat = mat(0xffffff, 0.1, 0, 0xffffff, 0.75);
-        const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, 0.03), pxMat);
-        eyeL.position.set(-0.18, 0.08, 0.34);
+        const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.64, 0.6), monitorBlue);
+        const screen = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.48, 0.06), screenGreen);
+        screen.position.z = 0.29;
+        const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, 0.04), pixelWhite);
+        eyeL.position.set(-0.14, 0.06, 0.32);
         const eyeR = eyeL.clone();
-        eyeR.position.x = 0.18;
-        const smileMid = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.06, 0.03), pxMat);
-        smileMid.position.set(0, -0.11, 0.34);
-        const smileL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.03), pxMat);
-        smileL.position.set(-0.14, -0.06, 0.34);
-        const smileR = smileL.clone();
-        smileR.position.x = 0.14;
+        eyeR.position.x = 0.14;
+        const smile = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.06, 0.04), pixelWhite);
+        smile.position.set(0, -0.1, 0.32);
 
-        // Knit Beanie + White Cuff + Fluffy Cotton Pom-Pom
-        const beanieDome = new THREE.Mesh(new THREE.SphereGeometry(0.54, 14, 10), beanieOat);
-        beanieDome.scale.set(1.05, 0.62, 0.78);
-        beanieDome.position.y = 0.44;
-        const beanieCuff = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.16, 0.72), cuffWhite);
-        beanieCuff.position.y = 0.38;
-        const pomPom = new THREE.Mesh(new THREE.DodecahedronGeometry(0.14, 1), cuffWhite);
-        pomPom.position.y = 0.78;
+        // Ribbed Beige Winter Beanie + White Trim + Cotton Pom-Pom
+        const beanieTrim = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.12, 0.66), mittenWhite);
+        beanieTrim.position.y = 0.34;
+        const beanieCrown = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.24, 0.58), coatBeige);
+        beanieCrown.position.y = 0.48;
+        const pomPom = new THREE.Mesh(new THREE.DodecahedronGeometry(0.16, 1), mittenWhite);
+        pomPom.position.y = 0.68;
 
-        parts.headGroup.add(chassis, crtBack, screen, eyeL, eyeR, smileMid, smileL, smileR, beanieDome, beanieCuff, pomPom);
-        bodyPivot.add(parts.headGroup);
+        parts.headGroup.add(bezel, screen, eyeL, eyeR, smile, beanieTrim, beanieCrown, pomPom);
+        parts.bodyPivot.add(parts.legL, parts.legR, torso, btn1, btn2, parts.armL, parts.armR, parts.headGroup);
 
       } else if (charId === 'sunny') {
-        // --- 3. SUNNY THE HIGHLAND FOX ---
-        const furOrange = mat(0xf97316, 0.62);
-        const cream = mat(0xfef3c7, 0.68);
-        const scarfGold = mat(0xfacc15, 0.55);
-        const sneakerBlue = mat(0x0284c7, 0.45);
-        const darkCharcoal = mat(0x1e293b, 0.6);
+        // --- SUNNY: HIGHLAND FOX ---
+        const fur = mat(0xea580c, 0.6);
+        const cream = mat(0xfef3c7, 0.7);
+        const scarfGold = mat(0xfbbf24, 0.55);
+        const bootDark = mat(0x1e293b, 0.5);
 
-        // Legs + Blue & White Trail Sneakers
-        [-1, 1].forEach((side) => {
-          const legG = side === -1 ? parts.legL : parts.legR;
-          legG.position.set(side * 0.19, 0.54, 0);
-          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.09, 0.34, 8), furOrange);
-          leg.position.y = -0.16;
-          const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.18, 0.36), sneakerBlue);
-          shoe.position.set(0, -0.42, 0.05);
-          const shoeTip = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.08, 0.38), mat(0xffffff, 0.4));
-          shoeTip.position.set(0, -0.5, 0.05);
-          legG.add(leg, shoe, shoeTip);
-          bodyPivot.add(legG);
-        });
+        parts.legL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.54, 0.26), bootDark);
+        parts.legL.position.set(-0.2, 0.27, 0);
+        parts.legR = parts.legL.clone();
+        parts.legR.position.x = 0.2;
 
-        // Torso + Cream Chest Fur + Gold Adventurer Scarf
-        const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.35, 0.74, 10), furOrange);
-        torso.position.y = 0.92;
-        const chest = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.52, 0.1), cream);
-        chest.position.set(0, 0.93, 0.3);
-        const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.08, 8, 16), scarfGold);
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.74, 0.46), fur);
+        torso.position.y = 0.88;
+        const chest = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.52, 0.08), cream);
+        chest.position.set(0, 0.9, 0.22);
+        const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.09, 8, 16), scarfGold);
         scarf.rotation.x = Math.PI / 2;
-        scarf.position.y = 1.29;
-        const scarfTail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.48, 0.07), scarfGold);
-        scarfTail.position.set(-0.18, 1.06, -0.32);
-        scarfTail.rotation.x = 0.35;
+        scarf.position.y = 1.28;
 
-        // Fluffy White-Tipped Fox Tail
-        const tailGroup = new THREE.Group();
-        tailGroup.position.set(0, 0.64, -0.28);
-        const tailMain = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.78, 8), furOrange);
-        tailMain.rotation.x = -Math.PI * 0.68;
-        tailMain.position.set(0, 0.12, -0.28);
-        const tailTip = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.34, 8), mat(0xffffff, 0.6));
-        tailTip.rotation.x = -Math.PI * 0.68;
-        tailTip.position.set(0, 0.25, -0.58);
-        tailGroup.add(tailMain, tailTip);
-        parts.tailOrExtra = tailGroup;
+        // Bushy White-Tipped Fox Tail
+        const tail = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.76, 7), fur);
+        tail.rotation.x = -Math.PI * 0.65;
+        tail.position.set(0, 0.72, -0.45);
+        const tailTip = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.32, 7), cream);
+        tailTip.rotation.x = -Math.PI * 0.65;
+        tailTip.position.set(0, 0.84, -0.74);
 
-        bodyPivot.add(torso, chest, scarf, scarfTail, tailGroup);
+        parts.armL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.52, 0.2), fur);
+        parts.armL.position.set(-0.45, 0.92, 0);
+        parts.armR = parts.armL.clone();
+        parts.armR.position.x = 0.45;
 
-        // Arms + Fingerless Gloves
-        [-1, 1].forEach((side) => {
-          const armG = side === -1 ? parts.armL : parts.armR;
-          armG.position.set(side * 0.41, 1.22, 0);
-          const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.08, 0.38, 8), furOrange);
-          arm.position.y = -0.18;
-          const glove = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.14, 8), darkCharcoal);
-          glove.position.y = -0.4;
-          armG.add(arm, glove);
-          bodyPivot.add(armG);
-        });
+        parts.headGroup.position.set(0, 1.6, 0);
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.54, 0.56), fur);
+        const snout = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.24), cream);
+        snout.position.set(0, -0.1, 0.33);
+        const earGeo = new THREE.ConeGeometry(0.16, 0.38, 4);
+        const earL = new THREE.Mesh(earGeo, fur);
+        earL.position.set(-0.22, 0.44, 0);
+        earL.rotation.z = 0.16;
+        const earR = earL.clone();
+        earR.position.x = 0.22;
+        earR.rotation.z = -0.16;
 
-        // Sculpted Fox Head + Cheek Tufts + Snout + Tall Pointed Ears
-        parts.headGroup.position.set(0, 1.64, 0);
-        const head = new THREE.Mesh(new THREE.SphereGeometry(0.36, 14, 12), furOrange);
-        const cheekL = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.26, 5), cream);
-        cheekL.position.set(-0.32, -0.08, 0.08);
-        cheekL.rotation.z = Math.PI * 0.45;
-        const cheekR = cheekL.clone();
-        cheekR.position.x = 0.32;
-        cheekR.rotation.z = -Math.PI * 0.45;
-
-        const snout = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.34, 8), cream);
-        snout.rotation.x = Math.PI / 2;
-        snout.position.set(0, -0.08, 0.38);
-        const nose = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), darkCharcoal);
-        nose.position.set(0, -0.05, 0.54);
-
-        addExpressiveEyes(parts.headGroup, 0.04, 0.31, 0.15, 0x0284c7, 0x9a3412);
-
-        [-1, 1].forEach((side) => {
-          const ear = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.44, 5), furOrange);
-          ear.position.set(side * 0.22, 0.44, -0.02);
-          ear.rotation.z = side * -0.22;
-          const earInner = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.28, 5), cream);
-          earInner.position.set(side * 0.22, 0.42, 0.04);
-          earInner.rotation.z = side * -0.22;
-          parts.headGroup.add(ear, earInner);
-        });
-
-        parts.headGroup.add(head, cheekL, cheekR, snout, nose);
-        bodyPivot.add(parts.headGroup);
+        parts.headGroup.add(head, snout, earL, earR);
+        parts.bodyPivot.add(parts.legL, parts.legR, torso, chest, scarf, tail, tailTip, parts.armL, parts.armR, parts.headGroup);
 
       } else {
-        // --- 4. BRAMBLE THE MOSS GOLEM ---
+        // --- BRAMBLE: MOSS GOLEM ---
         const stone = mat(0x64748b, 0.85);
-        const stoneDark = mat(0x475569, 0.88);
-        const moss = mat(0x65a30d, 0.78);
+        const moss = mat(0x65a30d, 0.75);
         const leaf = mat(0x84cc16, 0.6);
-        const runeGold = mat(0xfbbf24, 0.25, 0.4, 0xf59e0b, 0.65);
+        const eyeAmber = mat(0xfbbf24, 0.2, 0.1, 0xf59e0b, 0.85);
 
-        // Heavy Stone Legs + Rune Boots
-        [-1, 1].forEach((side) => {
-          const legG = side === -1 ? parts.legL : parts.legR;
-          legG.position.set(side * 0.23, 0.52, 0);
-          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.34, 0.28), stoneDark);
-          leg.position.y = -0.16;
-          const foot = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.38), stone);
-          foot.position.set(0, -0.42, 0.04);
-          legG.add(leg, foot);
-          bodyPivot.add(legG);
-        });
+        parts.legL = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.52, 0.3), stone);
+        parts.legL.position.set(-0.22, 0.26, 0);
+        parts.legR = parts.legL.clone();
+        parts.legR.position.x = 0.22;
 
-        // Broad Highland Stone Torso + Moss Mantle + Glowing Rune Core
-        const torso = new THREE.Mesh(new THREE.DodecahedronGeometry(0.48, 1), stone);
-        torso.scale.set(1.05, 0.95, 0.85);
-        torso.position.y = 0.95;
-        const mossShoulder = new THREE.Mesh(new THREE.SphereGeometry(0.46, 10, 8), moss);
-        mossShoulder.scale.set(1.1, 0.42, 0.9);
-        mossShoulder.position.y = 1.24;
-        const runeCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), runeGold);
-        runeCore.position.set(0, 0.96, 0.38);
+        const torso = new THREE.Mesh(new THREE.DodecahedronGeometry(0.52, 1), stone);
+        torso.scale.set(1.05, 0.92, 0.85);
+        torso.position.y = 0.92;
+        const shoulderMoss = new THREE.Mesh(new THREE.SphereGeometry(0.48, 8, 6), moss);
+        shoulderMoss.scale.set(1.15, 0.45, 0.9);
+        shoulderMoss.position.y = 1.24;
 
-        bodyPivot.add(torso, mossShoulder, runeCore);
+        parts.armL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.58, 0.24), stone);
+        parts.armL.position.set(-0.56, 0.92, 0);
+        parts.armR = parts.armL.clone();
+        parts.armR.position.x = 0.56;
 
-        // Oversized Stone Gauntlet Arms
-        [-1, 1].forEach((side) => {
-          const armG = side === -1 ? parts.armL : parts.armR;
-          armG.position.set(side * 0.54, 1.2, 0);
-          const upper = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.32, 0.22), stoneDark);
-          upper.position.y = -0.15;
-          const gauntlet = new THREE.Mesh(new THREE.DodecahedronGeometry(0.18, 0), stone);
-          gauntlet.position.y = -0.4;
-          armG.add(upper, gauntlet);
-          bodyPivot.add(armG);
-        });
-
-        // Carved Stone Head + Glowing Amber Eyes + Twin Leafy Crown Sprouts
         parts.headGroup.position.set(0, 1.62, 0);
-        const head = new THREE.Mesh(new THREE.DodecahedronGeometry(0.36, 1), stone);
-        const mossCap = new THREE.Mesh(new THREE.SphereGeometry(0.34, 10, 8), moss);
-        mossCap.scale.y = 0.45;
-        mossCap.position.y = 0.24;
+        const head = new THREE.Mesh(new THREE.DodecahedronGeometry(0.38, 1), stone);
+        const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 0.06), eyeAmber);
+        eyeL.position.set(-0.13, 0.02, 0.34);
+        const eyeR = eyeL.clone();
+        eyeR.position.x = 0.13;
+        const sprout = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.32, 5), leaf);
+        sprout.position.set(0, 0.46, 0);
 
-        addExpressiveEyes(parts.headGroup, 0.02, 0.3, 0.14, 0xf59e0b, 0x365314);
-
-        const sproutG = new THREE.Group();
-        sproutG.position.set(0, 0.36, 0);
-        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.24, 6), leaf);
-        stem.position.y = 0.12;
-        const leaf1 = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.05, 0.14), leaf);
-        leaf1.position.set(0.14, 0.23, 0);
-        leaf1.rotation.z = 0.35;
-        const leaf2 = leaf1.clone();
-        leaf2.position.x = -0.14;
-        leaf2.rotation.z = -0.35;
-        sproutG.add(stem, leaf1, leaf2);
-        parts.tailOrExtra = sproutG;
-
-        parts.headGroup.add(head, mossCap, sproutG);
-        bodyPivot.add(parts.headGroup);
+        parts.headGroup.add(head, eyeL, eyeR, sprout);
+        parts.bodyPivot.add(parts.legL, parts.legR, torso, shoulderMoss, parts.armL, parts.armR, parts.headGroup);
       }
 
       root.traverse((obj) => {
@@ -1057,191 +1655,182 @@
     }
 
     /* =========================================================================
-       4. TRANSPARENT-BACKGROUND ROTATING 3D CHARACTER TURNTABLE ENGINE
-       Uses a single shared WebGLRenderer({ alpha: true }) blitted onto each
-       character card's 2D <canvas> so backgrounds are 100% transparent!
+       4. TRANSPARENT 3D CHARACTER TURNTABLE SHOWCASE (LOBBY CARDS)
        ========================================================================= */
-    const turntableSystem = {
-      offRenderer: null,
-      scene: null,
-      camera: null,
-      rigs: {},
-      spinAngles: { pip: 0.4, byte: -0.3, sunny: 0.25, bramble: -0.35 },
-      dragCharId: null,
-      lastDragX: 0,
-      canvases: {}
-    };
+    const turntables = [];
+    let sharedTurntableRenderer = null;
 
     function initTransparentTurntables() {
-      const size = 240;
+      const grid = document.getElementById('characterShowcaseGrid');
+      grid.innerHTML = '';
+      turntables.length = 0;
+
       const offCanvas = document.createElement('canvas');
-      offCanvas.width = size;
-      offCanvas.height = size;
-
-      const renderer = new THREE.WebGLRenderer({ canvas: offCanvas, alpha: true, antialias: true });
-      renderer.setSize(size, size, false);
-      renderer.setClearColor(0x000000, 0); // 0 alpha = 100% transparent background!
-
-      const scene = new THREE.Scene();
-      const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 20);
-      camera.position.set(0, 1.38, 3.85);
-      camera.lookAt(0, 1.05, 0);
-
-      const hemi = new THREE.HemisphereLight(0xffffff, 0xdcfce7, 1.15);
-      scene.add(hemi);
-      const sun = new THREE.DirectionalLight(0xfffbeb, 1.25);
-      sun.position.set(2.5, 4.5, 3.5);
-      scene.add(sun);
-      const rim = new THREE.DirectionalLight(0xbae6fd, 0.55);
-      rim.position.set(-3, 2, -2);
-      scene.add(rim);
-
-      CHARACTERS.forEach((c) => {
-        const rigObj = buildDetailedCharacterRig(c.id);
-        rigObj.root.visible = false;
-        scene.add(rigObj.root);
-        turntableSystem.rigs[c.id] = rigObj;
+      offCanvas.width = 240;
+      offCanvas.height = 240;
+      sharedTurntableRenderer = new THREE.WebGLRenderer({
+        canvas: offCanvas,
+        antialias: true,
+        alpha: true
       });
+      sharedTurntableRenderer.setSize(240, 240, false);
 
-      turntableSystem.offRenderer = renderer;
-      turntableSystem.scene = scene;
-      turntableSystem.camera = camera;
-    }
-
-    function updateAndBlitTurntables(dt, timeSec) {
-      if (!turntableSystem.offRenderer || appState.view !== 'lobby') return;
-      const { offRenderer, scene, camera, rigs, spinAngles, canvases } = turntableSystem;
-
-      CHARACTERS.forEach((c) => {
-        const targetCanvas = canvases[c.id];
-        if (!targetCanvas) return;
-
-        if (turntableSystem.dragCharId !== c.id) {
-          spinAngles[c.id] += dt * 1.15;
-        }
-
-        const rigObj = rigs[c.id];
-        rigObj.root.visible = true;
-        rigObj.root.rotation.y = spinAngles[c.id];
-        rigObj.parts.bodyPivot.position.y = Math.sin(timeSec * 3.4 + c.name.length) * 0.04;
-        rigObj.parts.armL.rotation.x = Math.sin(timeSec * 3.4) * 0.2;
-        rigObj.parts.armR.rotation.x = -Math.sin(timeSec * 3.4) * 0.2;
-        if (rigObj.parts.tailOrExtra) {
-          rigObj.parts.tailOrExtra.rotation.y = Math.sin(timeSec * 4.2) * 0.28;
-        }
-
-        offRenderer.clear();
-        offRenderer.render(scene, camera);
-
-        const ctx2d = targetCanvas.getContext('2d');
-        ctx2d.clearRect(0, 0, targetCanvas.width, targetCanvas.height);
-        ctx2d.drawImage(offRenderer.domElement, 0, 0, targetCanvas.width, targetCanvas.height);
-
-        rigObj.root.visible = false;
-      });
-    }
-
-    /* =========================================================================
-       5. PARTY STATE, LOBBY UI & PLAYER ROSTER MANAGEMENT (MAX 4 PLAYERS)
-       ========================================================================= */
-    const appState = {
-      view: 'lobby', // 'lobby' | 'game'
-      outlineEnabled: true,
-      touchVisible: ('ontouchstart' in window) || navigator.maxTouchPoints > 0,
-      aiDifficulty: 'Medium',
-      activeSlotIdx: 0, // Which player slot (0..3) is highlighted for character selection
-      slots: [
-        { id: 'p1', label: 'Player 1', type: 'human_p1', charId: 'pip', score: 0 },
-        { id: 'p2', label: 'Player 2', type: 'bot', charId: 'byte', score: 0 },
-        { id: 'p3', label: 'Player 3', type: 'bot', charId: 'sunny', score: 0 },
-        { id: 'p4', label: 'Player 4', type: 'bot', charId: 'bramble', score: 0 }
-      ],
-      isCupMode: false,
-      cupIndex: 0,
-      cupOrder: []
-    };
-
-    function showToast(msg) {
-      const box = document.getElementById('toastContainer');
-      const el = document.createElement('div');
-      el.className = 'ui-card rounded-2xl px-4 py-2 text-xs sm:text-sm font-extrabold text-slate-900 animate-pop text-center';
-      el.textContent = msg;
-      box.appendChild(el);
-      setTimeout(() => {
-        el.style.opacity = '0';
-        el.style.transition = 'opacity 0.25s';
-        setTimeout(() => el.remove(), 260);
-      }, 2400);
-    }
-
-    function initLobbyUI() {
-      // 1. Character Showcase Cards with Transparent Rotating 3D Canvases
-      const charGrid = document.getElementById('characterShowcaseGrid');
-      charGrid.innerHTML = '';
-
-      CHARACTERS.forEach((c) => {
+      CHARACTERS.forEach((c, idx) => {
         const card = document.createElement('div');
-        card.className = 'ui-card rounded-2xl p-2.5 flex flex-col items-center text-center cursor-pointer hover:-translate-y-0.5 transition';
-        card.innerHTML = `
-          <div class="w-full flex items-center justify-between text-[10px] font-black uppercase tracking-wider px-1">
-            <span style="color:${c.badgeColor};">${c.title}</span>
-            <span class="text-slate-400">360°</span>
-          </div>
-          <canvas width="200" height="200" class="turntable-canvas w-28 h-28 sm:w-32 sm:h-32 my-0.5"></canvas>
-          <div class="font-display text-base font-bold text-slate-900 leading-tight">${c.name}</div>
-          <div class="text-[10px] font-semibold text-slate-600 line-clamp-2 mt-0.5 leading-snug">${c.desc}</div>
-        `;
+        card.className = 'bg-white/90 hover:bg-emerald-50/70 rounded-2xl p-2 border border-slate-300 flex flex-col items-center text-center cursor-pointer transition';
 
-        const cvs = card.querySelector('canvas');
-        turntableSystem.canvases[c.id] = cvs;
+        const viewCanvas = document.createElement('canvas');
+        viewCanvas.width = 240;
+        viewCanvas.height = 240;
+        viewCanvas.className = 'turntable-canvas w-full h-28 sm:h-32 block';
 
-        // Drag-to-spin interaction on turntable canvas
-        cvs.addEventListener('pointerdown', (e) => {
-          turntableSystem.dragCharId = c.id;
-          turntableSystem.lastDragX = e.clientX;
+        const nameEl = document.createElement('div');
+        nameEl.className = 'font-display text-sm font-bold text-slate-900 mt-1 leading-tight';
+        nameEl.textContent = c.name;
+
+        const roleEl = document.createElement('div');
+        roleEl.className = 'text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full text-white mt-0.5';
+        roleEl.style.backgroundColor = c.badgeColor;
+        roleEl.textContent = c.title;
+
+        card.append(viewCanvas, nameEl, roleEl);
+
+        // Mini Three.js scene with transparent clear color
+        const tScene = new THREE.Scene();
+        const tCam = new THREE.PerspectiveCamera(36, 1, 0.1, 20);
+        tCam.position.set(0, 1.35, 3.65);
+        tCam.lookAt(0, 1.05, 0);
+
+        tScene.add(new THREE.HemisphereLight(0xffffff, 0x94a3b8, 1.1));
+        const key = new THREE.DirectionalLight(0xfffbeb, 1.25);
+        key.position.set(2.5, 4.5, 3.5);
+        tScene.add(key);
+
+        const rigObj = buildDetailedCharacterRig(c.id);
+        tScene.add(rigObj.root);
+
+        const item = {
+          charId: c.id,
+          viewCanvas,
+          ctx2d: viewCanvas.getContext('2d'),
+          scene: tScene,
+          camera: tCam,
+          rigObj,
+          yaw: idx * 0.7,
+          dragging: false,
+          lastX: 0
+        };
+
+        // Drag-to-spin interaction on character canvas
+        viewCanvas.addEventListener('pointerdown', (e) => {
+          item.dragging = true;
+          item.lastX = e.clientX;
+        });
+        window.addEventListener('pointermove', (e) => {
+          if (!item.dragging) return;
+          item.yaw += (e.clientX - item.lastX) * 0.018;
+          item.lastX = e.clientX;
+        });
+        window.addEventListener('pointerup', () => {
+          item.dragging = false;
         });
 
         // Clicking card assigns this character to the currently selected Player Slot
         card.addEventListener('click', () => {
           sfx.click();
+          if (serverNet.mode === 'client') {
+            if (serverNet.mySlotIdx >= 0 && appState.slots[serverNet.mySlotIdx]) {
+              appState.slots[serverNet.mySlotIdx].charId = c.id;
+              renderPlayerSlotsUI();
+            }
+            serverNet.sendToHost({
+              type: 'client_profile',
+              clientId: serverNet.clientId,
+              charId: c.id,
+              nickname: serverNet.getLocalNickname()
+            });
+            showToast(`Requested ${c.name} for your slot!`);
+            return;
+          }
           const slot = appState.slots[appState.activeSlotIdx];
           if (slot) {
             slot.charId = c.id;
             renderPlayerSlotsUI();
+            serverNet.broadcastLobbySync();
             showToast(`${slot.label} selected ${c.name}!`);
           }
         });
 
-        charGrid.appendChild(card);
+        grid.appendChild(card);
+        turntables.push(item);
       });
+    }
 
-      window.addEventListener('pointermove', (e) => {
-        if (turntableSystem.dragCharId) {
-          const dx = e.clientX - turntableSystem.lastDragX;
-          turntableSystem.lastDragX = e.clientX;
-          turntableSystem.spinAngles[turntableSystem.dragCharId] += dx * 0.025;
+    function updateAndBlitTurntables(dt, timeSec) {
+      if (!sharedTurntableRenderer) return;
+      sharedTurntableRenderer.setClearColor(0x000000, 0);
+
+      for (const item of turntables) {
+        if (!item.dragging) {
+          item.yaw += dt * 1.15;
         }
-      });
-      window.addEventListener('pointerup', () => {
-        turntableSystem.dragCharId = null;
-      });
+        item.rigObj.root.rotation.y = item.yaw;
+        item.rigObj.parts.bodyPivot.position.y = Math.sin(timeSec * 3.2) * 0.04;
 
-      // 2. Render 4 Player Slots
+        sharedTurntableRenderer.clear();
+        sharedTurntableRenderer.render(item.scene, item.camera);
+
+        item.ctx2d.clearRect(0, 0, 240, 240);
+        item.ctx2d.drawImage(sharedTurntableRenderer.domElement, 0, 0);
+      }
+    }
+
+    /* =========================================================================
+       5. LOBBY UI WIRING, TOASTS & PARTY CUP FLOW
+       ========================================================================= */
+    function showToast(msg) {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+      const el = document.createElement('div');
+      el.className = 'ui-card rounded-2xl px-4 py-2 text-xs sm:text-sm font-extrabold text-slate-900 text-center animate-pop';
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 2400);
+    }
+
+    function startPartyCup() {
+      appState.isCupMode = true;
+      appState.cupIndex = 0;
+      appState.cupOrder = MINIGAMES.map(m => m.id);
+      appState.slots.forEach(s => { s.score = 0; });
+      launchMinigame(appState.cupOrder[0]);
+    }
+
+    function initLobbyUI() {
       renderPlayerSlotsUI();
 
       // 3. AI Difficulty Selector Buttons
       const diffBtns = document.querySelectorAll('#aiDifficultyButtons button');
       diffBtns.forEach((btn) => {
         btn.addEventListener('click', () => {
+          if (serverNet.mode === 'client') {
+            showToast('Only the Room Host can change AI Difficulty.');
+            return;
+          }
           sfx.click();
           appState.aiDifficulty = btn.dataset.diff;
           document.getElementById('aiDifficultyDesc').textContent = AI_DIFFICULTIES[appState.aiDifficulty].desc;
           diffBtns.forEach((b) => {
             const active = b.dataset.diff === appState.aiDifficulty;
             b.className = active
-              ? 'btn-party py-2 rounded-xl text-xs font-extrabold bg-emerald-500 text-white'
-              : 'btn-party py-2 rounded-xl text-xs font-extrabold bg-white text-slate-800';
+              ? 'btn-party py-1.5 rounded-xl text-xs font-extrabold bg-emerald-500 text-white'
+              : 'btn-party py-1.5 rounded-xl text-xs font-extrabold bg-white text-slate-800';
           });
+          serverNet.broadcastLobbySync();
         });
       });
 
@@ -1251,22 +1840,121 @@
       MINIGAMES.forEach((mg) => {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'btn-party bg-white hover:bg-emerald-50/70 rounded-2xl p-2.5 text-left flex items-start gap-2.5';
+        btn.className = 'btn-party bg-white hover:bg-emerald-50/70 rounded-2xl p-2 text-left flex items-start gap-2';
         btn.innerHTML = `
-          <span class="text-2xl shrink-0 mt-0.5">${mg.icon}</span>
+          <span class="text-xl shrink-0 mt-0.5">${mg.icon}</span>
           <div class="min-w-0">
-            <div class="font-display text-sm font-bold text-slate-900 leading-tight truncate">${mg.name}</div>
+            <div class="font-display text-xs sm:text-sm font-bold text-slate-900 leading-tight truncate">${mg.name}</div>
             <div class="text-[10px] font-semibold text-slate-600 line-clamp-2 mt-0.5 leading-snug">${mg.shortDesc}</div>
           </div>
         `;
         btn.addEventListener('click', () => {
+          if (serverNet.mode === 'client') {
+            showToast('⏳ Waiting for the Room Host to start a minigame!');
+            return;
+          }
           sfx.click();
           startSingleMinigame(mg.id);
         });
         mgGrid.appendChild(btn);
       });
 
-      // 5. Header & Cup Buttons
+      // 4B. Local Server & Room Code Wiring
+      document.getElementById('hostServerBtn').addEventListener('click', () => {
+        sfx.click();
+        serverNet.hostRoom();
+      });
+
+      document.getElementById('joinCodeBtn').addEventListener('click', () => {
+        sfx.click();
+        const code = document.getElementById('joinCodeInput').value;
+        serverNet.joinRoom(code);
+      });
+
+      document.getElementById('joinCodeInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          sfx.click();
+          serverNet.joinRoom(e.target.value);
+        }
+      });
+
+      document.getElementById('copyRoomCodeBtn').addEventListener('click', () => {
+        sfx.click();
+        copyTextFallback(serverNet.roomCode);
+        showToast(`📋 Copied Room Code: ${serverNet.roomCode}`);
+      });
+
+      document.getElementById('leaveRoomBtn').addEventListener('click', () => {
+        sfx.click();
+        serverNet.leaveRoom();
+      });
+
+      document.getElementById('localNicknameInput').addEventListener('change', () => {
+        const nick = serverNet.getLocalNickname();
+        if (serverNet.mode === 'host') {
+          appState.slots[0].nickname = nick;
+          serverNet.publishLocalRoom();
+          serverNet.broadcastLobbySync();
+          renderPlayerSlotsUI();
+        } else if (serverNet.mode === 'client') {
+          serverNet.sendToHost({ type: 'client_profile', clientId: serverNet.clientId, nickname: nick });
+        }
+      });
+
+      // Direct LAN Serverless WebRTC Modal Controls
+      const lanModal = document.getElementById('directLanModal');
+      document.getElementById('openDirectLanBtn').addEventListener('click', () => { sfx.click(); lanModal.classList.remove('hidden'); });
+      document.getElementById('activeDirectLanBtn').addEventListener('click', () => { sfx.click(); lanModal.classList.remove('hidden'); });
+      document.getElementById('closeDirectLanBtn').addEventListener('click', () => { sfx.click(); lanModal.classList.add('hidden'); });
+
+      document.getElementById('webrtcCreateOfferBtn').addEventListener('click', async () => {
+        sfx.click();
+        const box = document.getElementById('webrtcOfferBox');
+        box.value = 'Generating WebRTC Offer...';
+        box.value = await serverNet.createDirectOffer();
+      });
+
+      document.getElementById('webrtcCopyOfferBtn').addEventListener('click', () => {
+        sfx.click();
+        const val = document.getElementById('webrtcOfferBox').value;
+        if (val) { copyTextFallback(val); showToast('📋 Offer copied! Send to Client.'); }
+      });
+
+      document.getElementById('webrtcAcceptOfferBtn').addEventListener('click', async () => {
+        sfx.click();
+        const raw = document.getElementById('webrtcRemoteInputBox').value;
+        if (!raw.trim()) return showToast('Paste Host Offer first!');
+        try {
+          const ans = await serverNet.acceptDirectOffer(raw);
+          document.getElementById('webrtcRemoteInputBox').value = ans;
+          copyTextFallback(ans);
+          showToast('📋 Answer generated & copied! Paste on Host.');
+        } catch (err) {
+          showToast('⚠️ Invalid Offer code. Copy the full Host Offer and retry.');
+        }
+      });
+
+      document.getElementById('webrtcAcceptAnswerBtn').addEventListener('click', async () => {
+        sfx.click();
+        const raw = document.getElementById('webrtcRemoteInputBox').value;
+        if (!raw.trim()) return showToast('Paste Client Answer first!');
+        try {
+          await serverNet.finalizeDirectAnswer(raw);
+          lanModal.classList.add('hidden');
+        } catch (err) {
+          showToast('⚠️ Invalid Answer code. Copy the full Client Answer and retry.');
+        }
+      });
+
+      document.getElementById('nextCupRoundBtn').addEventListener('click', () => {
+        if (serverNet.mode === 'client') return;
+        sfx.click();
+        document.getElementById('resultsOverlay').classList.add('hidden');
+        appState.cupIndex++;
+        launchMinigame(appState.cupOrder[appState.cupIndex]);
+      });
+
+      // Global Top-Bar Toggles & Action Buttons
       document.getElementById('toggleOutlineBtn').addEventListener('click', () => {
         sfx.click();
         appState.outlineEnabled = !appState.outlineEnabled;
@@ -1278,6 +1966,7 @@
         sfx.click();
         appState.touchVisible = !appState.touchVisible;
         updateTouchControlsVisibility();
+        showToast(appState.touchVisible ? '🎮 Touch Controls Shown' : '🎮 Touch Controls Hidden');
       });
 
       document.getElementById('toggleSoundBtn').addEventListener('click', () => {
@@ -1286,22 +1975,28 @@
         document.getElementById('soundIcon').textContent = sfx.enabled ? '🔊' : '🔇';
       });
 
+      document.getElementById('exitToLobbyBtn').addEventListener('click', () => {
+        sfx.click();
+        if (serverNet.mode === 'host') {
+          serverNet.broadcastToClients({ type: 'return_lobby' });
+        }
+        returnToLobby();
+      });
+
       document.getElementById('startPartyCupBtn').addEventListener('click', () => {
+        if (serverNet.mode === 'client') {
+          showToast('⏳ Waiting for the Room Host to start the Party Cup!');
+          return;
+        }
         sfx.click();
         startPartyCup();
       });
 
-      document.getElementById('exitToLobbyBtn').addEventListener('click', () => {
-        sfx.click();
-        returnToLobby();
-      });
-
-      document.getElementById('resultsLobbyBtn').addEventListener('click', () => {
-        sfx.click();
-        returnToLobby();
-      });
-
       document.getElementById('replaySingleBtn').addEventListener('click', () => {
+        if (serverNet.mode === 'client') {
+          showToast('⏳ Waiting for the Room Host...');
+          return;
+        }
         sfx.click();
         document.getElementById('resultsOverlay').classList.add('hidden');
         if (appState.isCupMode) {
@@ -1311,11 +2006,16 @@
         }
       });
 
-      document.getElementById('nextCupRoundBtn').addEventListener('click', () => {
+      document.getElementById('resultsLobbyBtn').addEventListener('click', () => {
+        if (serverNet.mode === 'client') {
+          showToast('⏳ Waiting for the Room Host...');
+          return;
+        }
         sfx.click();
-        document.getElementById('resultsOverlay').classList.add('hidden');
-        appState.cupIndex++;
-        launchMinigame(appState.cupOrder[appState.cupIndex]);
+        if (serverNet.mode === 'host') {
+          serverNet.broadcastToClients({ type: 'return_lobby' });
+        }
+        returnToLobby();
       });
     }
 
@@ -1326,18 +2026,23 @@
       appState.slots.forEach((slot, idx) => {
         const charMeta = CHARACTERS.find(c => c.id === slot.charId) || CHARACTERS[0];
         const isSelected = appState.activeSlotIdx === idx;
+        const isMyRemoteSlot = serverNet.mode === 'client' && serverNet.mySlotIdx === idx;
 
         const typeLabels = {
-          human_p1: { text: '👤 Human (WASD)', badge: 'bg-sky-100 text-sky-800 border-sky-300' },
-          human_p2: { text: '👤 Human (Arrows)', badge: 'bg-indigo-100 text-indigo-800 border-indigo-300' },
+          human_p1: { text: '👤 Host / P1 (WASD)', badge: 'bg-sky-100 text-sky-800 border-sky-300' },
+          human_p2: { text: '👤 Couch P2 (Arrows)', badge: 'bg-indigo-100 text-indigo-800 border-indigo-300' },
+          remote: { text: isMyRemoteSlot ? '🌐 You (Remote)' : '🌐 Room Player', badge: 'bg-emerald-100 text-emerald-800 border-emerald-300' },
           bot: { text: '🤖 AI Bot', badge: 'bg-amber-100 text-amber-800 border-amber-300' },
           empty: { text: '➕ Empty Slot', badge: 'bg-slate-100 text-slate-500 border-slate-300' }
         };
-        const tInfo = typeLabels[slot.type];
+        const tInfo = typeLabels[slot.type] || typeLabels.bot;
+        const displayName = slot.type === 'empty'
+          ? 'Vacant'
+          : (slot.nickname ? `${charMeta.name} • ${slot.nickname}` : charMeta.name);
 
         const row = document.createElement('div');
         row.className = `rounded-2xl p-2.5 flex items-center justify-between gap-2 cursor-pointer transition ${
-          isSelected ? 'bg-emerald-50/95 ring-2 ring-emerald-500' : 'bg-white/90 hover:bg-slate-50'
+          isSelected || isMyRemoteSlot ? 'bg-emerald-50/95 ring-2 ring-emerald-500' : 'bg-white/90 hover:bg-slate-50'
         } border border-slate-300`;
 
         row.innerHTML = `
@@ -1347,7 +2052,7 @@
             </div>
             <div class="min-w-0">
               <div class="font-display text-sm font-bold text-slate-900 truncate">
-                ${slot.type === 'empty' ? 'Vacant' : charMeta.name}
+                ${displayName}
               </div>
               <button type="button" class="cycle-type-btn mt-0.5 px-2 py-0.5 rounded-lg text-[10px] font-extrabold border ${tInfo.badge}">
                 ${tInfo.text}
@@ -1361,20 +2066,25 @@
         `;
 
         row.addEventListener('click', () => {
+          if (serverNet.mode === 'client') return;
           appState.activeSlotIdx = idx;
           renderPlayerSlotsUI();
         });
 
         row.querySelector('.cycle-type-btn').addEventListener('click', (e) => {
           e.stopPropagation();
+          if (serverNet.mode === 'client') return;
           sfx.click();
           if (idx === 0) {
             showToast('Player 1 is always active!');
             return;
           }
+          if (slot.type === 'remote') {
+            showToast('Remote player is occupying this slot.');
+            return;
+          }
           const order = ['bot', 'human_p2', 'empty'];
           const next = order[(order.indexOf(slot.type) + 1) % order.length];
-          // Ensure at least 2 active contestants
           const activeCount = appState.slots.filter(s => s.type !== 'empty').length;
           if (next === 'empty' && activeCount <= 2) {
             showToast('At least 2 players are needed for a party!');
@@ -1382,15 +2092,27 @@
           }
           slot.type = next;
           renderPlayerSlotsUI();
+          serverNet.broadcastLobbySync();
+          serverNet.publishLocalRoom();
         });
 
         row.querySelector('.cycle-char-btn').addEventListener('click', (e) => {
           e.stopPropagation();
           sfx.click();
+          if (serverNet.mode === 'client') {
+            if (idx !== serverNet.mySlotIdx) return;
+            const curIdx = CHARACTERS.findIndex(c => c.id === slot.charId);
+            const nextChar = CHARACTERS[(curIdx + 1) % CHARACTERS.length].id;
+            slot.charId = nextChar;
+            renderPlayerSlotsUI();
+            serverNet.sendToHost({ type: 'client_profile', clientId: serverNet.clientId, charId: nextChar });
+            return;
+          }
           const curIdx = CHARACTERS.findIndex(c => c.id === slot.charId);
           slot.charId = CHARACTERS[(curIdx + 1) % CHARACTERS.length].id;
           appState.activeSlotIdx = idx;
           renderPlayerSlotsUI();
+          serverNet.broadcastLobbySync();
         });
 
         grid.appendChild(row);
@@ -1411,7 +2133,6 @@
        ========================================================================= */
     const mainCanvas = document.getElementById('main3dCanvas');
     const scene = new THREE.Scene();
-    // Bright sunlit cerulean sky clear color — NEVER BLACK
     scene.background = new THREE.Color(0x7dd3fc);
     scene.fog = new THREE.FogExp2(0xbae6fd, 0.0065);
 
@@ -1422,7 +2143,6 @@
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-    // Bright Sunlight + Sky-to-Grass Hemisphere Lighting
     const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x4ade80, 0.92);
     scene.add(hemiLight);
 
@@ -1441,13 +2161,11 @@
     scene.add(sunLight);
     scene.add(sunLight.target);
 
-    // Permanent Surrounding Sunlit Mountain Ring & Drifting Clouds
     const backdropGroup = new THREE.Group();
     scene.add(backdropGroup);
     const driftingClouds = [];
 
     function buildSunlitHighlandBackdrop() {
-      // Outer sunlit rolling meadow expanse
       const outerMeadow = new THREE.Mesh(
         new THREE.CylinderGeometry(165, 165, 2, 48),
         new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.9, flatShading: true })
@@ -1456,7 +2174,6 @@
       outerMeadow.receiveShadow = true;
       backdropGroup.add(outerMeadow);
 
-      // Ring of Layered Sunlit Mountains with Snow-Dusted Peaks
       const mtnBaseMat = new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.85, flatShading: true });
       const mtnMidMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.88, flatShading: true });
       const snowCapMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4, flatShading: true });
@@ -1479,7 +2196,6 @@
         cone.position.y = height * 0.5;
         mtnGroup.add(cone);
 
-        // Snow-dusted summit cap
         const capH = height * 0.34;
         const capR = radius * 0.34;
         const cap = new THREE.Mesh(new THREE.ConeGeometry(capR, capH, 6), snowCapMat);
@@ -1489,7 +2205,6 @@
         backdropGroup.add(mtnGroup);
       }
 
-      // Gentle Grassy Hill Mounds around the perimeter
       const hillMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.9, flatShading: true });
       for (let i = 0; i < 18; i++) {
         const ang = (i / 18) * Math.PI * 2 + 0.15;
@@ -1500,7 +2215,6 @@
         backdropGroup.add(hill);
       }
 
-      // Fluffy White 3D Clouds drifting across the cerulean sky
       const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true });
       for (let i = 0; i < 18; i++) {
         const cg = new THREE.Group();
@@ -1516,11 +2230,9 @@
     }
     buildSunlitHighlandBackdrop();
 
-    // Dynamic Minigame Arena Container
     const arenaGroup = new THREE.Group();
     scene.add(arenaGroup);
 
-    // Scenic Lobby Showcase Island (when viewing Lobby)
     function buildLobbyScenicMeadow() {
       clearArena();
       const meadow = new THREE.Mesh(
@@ -1531,7 +2243,6 @@
       meadow.receiveShadow = true;
       arenaGroup.add(meadow);
 
-      // Decorative Highland Trees & Wildflower Clusters
       for (let i = 0; i < 12; i++) {
         const a = (i / 12) * Math.PI * 2;
         const r = 18 + (i % 3) * 3;
@@ -1651,13 +2362,11 @@
       });
       base.addEventListener('touchcancel', resetStick);
 
-      // Mouse drag fallback for testing Touch UI on PC
       let mouseJoy = false;
       base.addEventListener('mousedown', (e) => { mouseJoy = true; updateStick(e.clientX, e.clientY); });
       window.addEventListener('mousemove', (e) => { if (mouseJoy) updateStick(e.clientX, e.clientY); });
       window.addEventListener('mouseup', () => { if (mouseJoy) { mouseJoy = false; resetStick(); } });
 
-      // Touch JUMP & ACTION buttons
       const jumpBtn = document.getElementById('touchJumpBtn');
       const actBtn = document.getElementById('touchActionBtn');
 
@@ -1686,7 +2395,6 @@
         if (input.keys['KeyD']) vx += 1;
         if (input.keys['KeyW']) vz -= 1;
         if (input.keys['KeyS']) vz += 1;
-        // If P2 is not a local keyboard human, allow Arrow Keys for P1 as well!
         if (!hasP2Human) {
           if (input.keys['ArrowLeft']) vx -= 1;
           if (input.keys['ArrowRight']) vx += 1;
@@ -1732,33 +2440,40 @@
 
     function startSingleMinigame(mgId) {
       appState.isCupMode = false;
-      appState.slots.forEach(s => { s.score = 0; });
+      appState.cupIndex = 0;
+      appState.cupOrder = [mgId];
       launchMinigame(mgId);
     }
 
-    function startPartyCup() {
-      appState.isCupMode = true;
-      appState.cupIndex = 0;
-      appState.cupOrder = MINIGAMES.map(m => m.id);
-      appState.slots.forEach(s => { s.score = 0; });
-      launchMinigame(appState.cupOrder[0]);
-    }
-
-    function returnToLobby() {
+    function returnToLobby(fromNet = false) {
       appState.view = 'lobby';
       gameWorld.phase = 'lobby';
       document.getElementById('lobbyView').classList.remove('hidden');
       document.getElementById('gameHudView').classList.add('hidden');
       document.getElementById('introOverlay').classList.add('hidden');
       document.getElementById('resultsOverlay').classList.add('hidden');
+      document.getElementById('centerAlertBanner').classList.add('hidden');
       document.getElementById('exitToLobbyBtn').classList.add('hidden');
       document.getElementById('horizonBackdropSvg').style.opacity = '1';
       updateTouchControlsVisibility();
       buildLobbyScenicMeadow();
+      if (serverNet.mode === 'host') serverNet.publishLocalRoom();
     }
 
-    function launchMinigame(mgId) {
+    function launchMinigame(mgId, fromNet = false) {
       const mg = MINIGAMES.find(m => m.id === mgId) || MINIGAMES[0];
+      if (!fromNet && serverNet.mode === 'host') {
+        serverNet.publishLocalRoom();
+        serverNet.broadcastToClients({
+          type: 'start_minigame',
+          mgId: mg.id,
+          isCupMode: appState.isCupMode,
+          cupIndex: appState.cupIndex,
+          cupOrder: appState.cupOrder,
+          slots: appState.slots
+        });
+      }
+
       gameWorld.currentMinigame = mg;
       gameWorld.phase = 'intro';
       gameWorld.phaseTimer = 3.2;
@@ -1772,30 +2487,34 @@
       document.getElementById('lobbyView').classList.add('hidden');
       document.getElementById('gameHudView').classList.remove('hidden');
       document.getElementById('resultsOverlay').classList.add('hidden');
+      document.getElementById('centerAlertBanner').classList.add('hidden');
       document.getElementById('exitToLobbyBtn').classList.remove('hidden');
       document.getElementById('horizonBackdropSvg').style.opacity = '0.18';
       updateTouchControlsVisibility();
 
       clearArena();
 
-      // Spawn active contestants (slots not 'empty')
-      const activeSlots = appState.slots.filter(s => s.type !== 'empty');
-      gameWorld.players = activeSlots.map((slot, idx) => {
+      const activeSlots = appState.slots
+        .map((slot, slotIndex) => ({ slot, slotIndex }))
+        .filter(entry => entry.slot.type !== 'empty');
+
+      gameWorld.players = activeSlots.map(({ slot, slotIndex }, idx) => {
         const charMeta = CHARACTERS.find(c => c.id === slot.charId) || CHARACTERS[0];
         const rigObj = buildDetailedCharacterRig(slot.charId);
         arenaGroup.add(rigObj.root);
 
-        // Role beacon / indicator above head
         const beaconGroup = new THREE.Group();
         beaconGroup.position.y = 2.35;
         rigObj.root.add(beaconGroup);
 
         const ang = (idx / activeSlots.length) * Math.PI * 2;
+        const tagLabel = slot.nickname || slot.label;
         return {
           slotIdx: idx,
+          slotIndex,
           slotRef: slot,
-          name: `${charMeta.name} (${slot.label})`,
-          shortName: charMeta.name,
+          name: `${charMeta.name} (${tagLabel})`,
+          shortName: slot.nickname || charMeta.name,
           badgeColor: charMeta.badgeColor,
           isBot: slot.type === 'bot',
           slotType: slot.type,
@@ -1818,18 +2537,21 @@
           walkCycle: 0,
           aiTimer: 0,
           aiGoalX: 0,
-          aiGoalZ: 0
+          aiGoalZ: 0,
+          steerX: 0,
+          steerZ: 0,
+          stuckTimer: 0,
+          lastCheckX: Math.cos(ang) * 7,
+          lastCheckZ: Math.sin(ang) * 7
         };
       });
 
       buildMinigameArena(mg.id);
 
-      // Sync mesh positions
       gameWorld.players.forEach(p => {
         p.rigObj.root.position.set(p.x, p.y, p.z);
       });
 
-      // Configure Intro Card
       document.getElementById('introRoundBadge').textContent = appState.isCupMode
         ? `CUP ROUND ${appState.cupIndex + 1} OF ${appState.cupOrder.length}`
         : 'MINIGAME SHOWDOWN';
@@ -1886,28 +2608,24 @@
         gameWorld.arenaRadius = 24;
         addArenaPlatform(0, -0.5, 0, 48, 1, 48, 0x22c55e, 0x4ade80, false);
 
-        // Cottages, Hedges & Hay Bales for Hiding Cover
         const coverBoxes = [
           [-10, 1.5, -10, 4.5, 3, 4.5, 0xf1f5f9, 0xd97706],
           [11, 1.5, -9, 4.5, 3, 4.5, 0xf1f5f9, 0x0284c7],
           [-11, 1.5, 10, 4.5, 3, 4.5, 0xf1f5f9, 0x16a34a],
           [10, 1.5, 11, 4.5, 3, 4.5, 0xf1f5f9, 0xea580c],
-          // Hedge walls
           [0, 1.0, -8, 6.5, 2.0, 1.4, 0x15803d, 0x4ade80],
           [0, 1.0, 8, 6.5, 2.0, 1.4, 0x15803d, 0x4ade80],
           [-8, 1.0, 0, 1.4, 2.0, 6.5, 0x15803d, 0x4ade80],
           [8, 1.0, 0, 1.4, 2.0, 6.5, 0x15803d, 0x4ade80],
-          // Hay bales
           [-4, 0.75, -15, 2.2, 1.5, 2.2, 0xfacc15, 0xfef08a],
           [5, 0.75, 15, 2.2, 1.5, 2.2, 0xfacc15, 0xfef08a]
         ];
         coverBoxes.forEach(b => addArenaPlatform(...b, true));
 
-        // Pick 1 Seeker (prefer Human P1 or random)
         const seekerIdx = Math.floor(Math.random() * gameWorld.players.length);
         gameWorld.mgData = {
           seekerIdx,
-          subPhase: 'hide', // 'hide' | 'seek'
+          subPhase: 'hide',
           hideTimer: 8.0,
           searchCone: null
         };
@@ -1916,7 +2634,6 @@
           p.isSeeker = (idx === seekerIdx);
           if (p.isSeeker) {
             p.x = 0; p.z = 0;
-            // Seeker Red Hat/Marker + Search Cone
             const cone = new THREE.Mesh(
               new THREE.ConeGeometry(3.2, 6.5, 16, 1, true),
               new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.24, side: THREE.DoubleSide })
@@ -1934,34 +2651,26 @@
 
       } else if (mgId === 'floor_is_lava') {
         gameWorld.arenaRadius = 21;
-        // Base Stone Floor
         addArenaPlatform(0, -0.5, 0, 42, 1, 42, 0x64748b, 0x94a3b8, false);
 
-        // Tiered Mountain Spires & Stepping Pillars (Heights: 1.5m up to 9.5m)
         const pillars = [
-          // Tier 1 (y = 1.6)
           [-11, 0.8, -11, 5.5, 1.6, 5.5, 0x22c55e, 0x86efac],
           [11, 0.8, -11, 5.5, 1.6, 5.5, 0x22c55e, 0x86efac],
           [-11, 0.8, 11, 5.5, 1.6, 5.5, 0x22c55e, 0x86efac],
           [11, 0.8, 11, 5.5, 1.6, 5.5, 0x22c55e, 0x86efac],
-          // Tier 2 (y = 3.4)
           [0, 1.7, -11, 5.2, 3.4, 5.2, 0x16a34a, 0x4ade80],
           [0, 1.7, 11, 5.2, 3.4, 5.2, 0x16a34a, 0x4ade80],
           [-11, 1.7, 0, 5.2, 3.4, 5.2, 0x16a34a, 0x4ade80],
           [11, 1.7, 0, 5.2, 3.4, 5.2, 0x16a34a, 0x4ade80],
-          // Tier 3 (y = 5.4)
           [-5.5, 2.7, -5.5, 4.4, 5.4, 4.4, 0x64748b, 0xfbbf24],
           [5.5, 2.7, 5.5, 4.4, 5.4, 4.4, 0x64748b, 0xfbbf24],
-          // Summit Sanctuary (y = 7.4)
           [0, 3.7, 0, 5.4, 7.4, 5.4, 0xf59e0b, 0xfef3c7]
         ];
         pillars.forEach(p => addArenaPlatform(...p, true));
 
-        // Spring Bounce Pads on Tier 1 corners
         addArenaBouncePad(-11, 1.6, -11, 17);
         addArenaBouncePad(11, 1.6, 11, 17);
 
-        // Glowing Molten Lava Plane
         const lavaMesh = new THREE.Mesh(
           new THREE.CylinderGeometry(23, 23, 0.6, 32),
           new THREE.MeshStandardMaterial({
@@ -1984,11 +2693,9 @@
         gameWorld.arenaRadius = 22;
         addArenaPlatform(0, -0.5, 0, 44, 1, 44, 0x22c55e, 0x86efac, false);
 
-        // Wooden Watchtower & Shelter Roof (Protects from Blizzard hail!)
         addArenaPlatform(-8, 1.1, -6, 6.5, 2.2, 6.5, 0x92400e, 0xd97706, true);
         addArenaPlatform(9, 0.8, 7, 5.5, 1.6, 5.5, 0x64748b, 0x94a3b8, true);
 
-        // Shelter Gazebo Roof at (8, y=3.6, -8)
         const roof = new THREE.Mesh(
           new THREE.ConeGeometry(4.6, 2.2, 6),
           new THREE.MeshStandardMaterial({ color: 0xd97706, flatShading: true })
@@ -1997,7 +2704,6 @@
         roof.castShadow = true;
         arenaGroup.add(roof);
 
-        // Tornado Funnel Mesh
         const tornado = new THREE.Mesh(
           new THREE.ConeGeometry(3.2, 11, 14, 1, true),
           new THREE.MeshStandardMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
@@ -2007,7 +2713,6 @@
         tornado.visible = false;
         arenaGroup.add(tornado);
 
-        // Flood Water Mesh
         const floodMesh = new THREE.Mesh(
           new THREE.CylinderGeometry(23, 23, 0.5, 32),
           new THREE.MeshStandardMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.65 })
@@ -2016,7 +2721,7 @@
         arenaGroup.add(floodMesh);
 
         gameWorld.mgData = {
-          disasterType: 'meteor', // 'meteor' | 'tornado' | 'blizzard' | 'flood'
+          disasterType: 'meteor',
           disasterTimer: 10.5,
           waveCount: 0,
           meteors: [],
@@ -2032,14 +2737,12 @@
         gameWorld.arenaRadius = 21;
         addArenaPlatform(0, -0.5, 0, 42, 1, 42, 0x22c55e, 0x86efac, false);
 
-        // Center Elevated Platform + 4 Bounce Pads
         addArenaPlatform(0, 0.6, 0, 7, 1.2, 7, 0xf59e0b, 0xfef3c7, true);
         addArenaBouncePad(-12, 0, -12, 15.5);
         addArenaBouncePad(12, 0, -12, 15.5);
         addArenaBouncePad(-12, 0, 12, 15.5);
         addArenaBouncePad(12, 0, 12, 15.5);
 
-        // Glowing Hot Potato Mesh carried above holder
         const potatoMesh = new THREE.Mesh(
           new THREE.DodecahedronGeometry(0.55, 1),
           new THREE.MeshStandardMaterial({ color: 0xd97706, emissive: 0xef4444, emissiveIntensity: 0.85 })
@@ -2059,7 +2762,6 @@
         gameWorld.arenaRadius = 24;
         addArenaPlatform(0, -0.5, 0, 48, 1, 48, 0x4ade80, 0x86efac, false);
 
-        // Town Buildings & Alleyways
         const townBlocks = [
           [-10, 1.6, -10, 5.5, 3.2, 5.5, 0xf8fafc, 0x0284c7],
           [10, 1.6, -10, 5.5, 3.2, 5.5, 0xf8fafc, 0xd97706],
@@ -2069,7 +2771,6 @@
         ];
         townBlocks.forEach(b => addArenaPlatform(...b, true));
 
-        // 1 Police Officer (with Red/Blue Flashing Siren) vs Runners
         const copIdx = Math.floor(Math.random() * gameWorld.players.length);
         const sirenGroup = new THREE.Group();
         const redBeacon = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.22, 0.22), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
@@ -2090,7 +2791,6 @@
           }
         });
 
-        // Spawn Golden Loot Bags for Runners
         const coins = [];
         for (let i = 0; i < 12; i++) {
           const a = (i / 12) * Math.PI * 2;
@@ -2104,35 +2804,54 @@
           coins.push({ mesh: cm, x: cm.position.x, z: cm.position.z, active: true, respawn: 0 });
         }
 
-        gameWorld.mgData = { copIdx, sirenGroup, redBeacon, blueBeacon, coins };
+        gameWorld.mgData = {
+          copIdx,
+          redBeacon,
+          blueBeacon,
+          coins
+        };
 
       } else if (mgId === 'king_of_summit') {
         gameWorld.arenaRadius = 22;
         addArenaPlatform(0, -0.5, 0, 44, 1, 44, 0x22c55e, 0x86efac, false);
 
-        // Stepped Mountain Peak Leading to Central Summit
-        addArenaPlatform(0, 0.75, 0, 22, 1.5, 22, 0x16a34a, 0x4ade80, true);
-        addArenaPlatform(0, 2.25, 0, 14, 1.5, 14, 0x15803d, 0x86efac, true);
-        addArenaPlatform(0, 3.85, 0, 7.5, 1.7, 7.5, 0x64748b, 0xfbbf24, true);
+        // Tiered Grassy Mountain Summit
+        addArenaPlatform(0, 0.7, 0, 22, 1.4, 22, 0x16a34a, 0x4ade80, true);
+        addArenaPlatform(0, 1.4, 0, 14, 2.8, 14, 0x15803d, 0x86efac, true);
+        addArenaPlatform(0, 2.1, 0, 7, 4.2, 7, 0xf59e0b, 0xfef3c7, true);
 
-        // Corner Bounce Pads straight to mid-mountain
-        addArenaBouncePad(-14, 0, -14, 15.5);
-        addArenaBouncePad(14, 0, 14, 15.5);
+        // Corner Bounce Pads for fast vertical summit launches
+        addArenaBouncePad(-14, 0, -14, 17.5);
+        addArenaBouncePad(14, 0, 14, 17.5);
+        addArenaBouncePad(-14, 0, 14, 17.5);
+        addArenaBouncePad(14, 0, -14, 17.5);
 
-        // Gleaming 3D Golden Crown
-        const crownMesh = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.45, 0.35, 0.42, 8),
-          new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xf59e0b, emissiveIntensity: 0.65, metalness: 0.6 })
+        // Golden Crown Mesh atop the Summit
+        const crownMesh = new THREE.Group();
+        const band = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.55, 0.48, 0.38, 12, 1, true),
+          new THREE.MeshStandardMaterial({
+            color: 0xfbbf24,
+            emissive: 0xd97706,
+            emissiveIntensity: 0.65,
+            side: THREE.DoubleSide
+          })
         );
+        const jewel = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.28, 0),
+          new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.8 })
+        );
+        jewel.position.y = 0.25;
+        crownMesh.add(band, jewel);
         crownMesh.position.set(0, 5.4, 0);
         arenaGroup.add(crownMesh);
 
         gameWorld.mgData = {
+          crownMesh,
           crownHolderIdx: -1,
           crownX: 0,
           crownY: 5.4,
           crownZ: 0,
-          crownMesh,
           stealCooldown: 0
         };
       }
@@ -2140,346 +2859,526 @@
 
     function triggerNextDisasterWave() {
       const md = gameWorld.mgData;
-      const types = ['meteor', 'tornado', 'blizzard', 'flood'];
-      md.disasterType = types[md.waveCount % types.length];
+      const waves = [
+        {
+          type: 'meteor',
+          title: '☄️ METEOR SHOWER!',
+          sub: 'Sprint out of the red impact rings before they strike!',
+          obj: 'Wave: Meteor Shower — Dodge red ground rings!'
+        },
+        {
+          type: 'tornado',
+          title: '🌪️ HIGHLAND TORNADO!',
+          sub: 'Keep away from the swirling vortex pulling you inward!',
+          obj: 'Wave: Tornado — Avoid the moving funnel!'
+        },
+        {
+          type: 'blizzard',
+          title: '❄️ GALE BLIZZARD!',
+          sub: 'Take shelter under the wooden Gazebo roof at North-East!',
+          obj: 'Wave: Blizzard — Shelter under the Gazebo!'
+        },
+        {
+          type: 'flood',
+          title: '🌊 FLASH FLOOD!',
+          sub: 'Climb onto the elevated wooden or stone platforms!',
+          obj: 'Wave: Flash Flood — Get to high ground!'
+        }
+      ];
+
+      const chosen = waves[md.waveCount % waves.length];
       md.waveCount++;
+      md.disasterType = chosen.type;
       md.disasterTimer = 10.5;
+      if (md.tornado) md.tornado.visible = (chosen.type === 'tornado');
+      if (chosen.type !== 'flood' && md.floodMesh) {
+        md.floodY = -0.8;
+        md.floodMesh.position.y = -0.8;
+      }
 
+      document.getElementById('hudObjectiveText').textContent = chosen.obj;
       const banner = document.getElementById('centerAlertBanner');
-      const title = document.getElementById('centerAlertTitle');
-      const sub = document.getElementById('centerAlertSub');
+      document.getElementById('centerAlertTitle').textContent = chosen.title;
+      document.getElementById('centerAlertSub').textContent = chosen.sub;
       banner.classList.remove('hidden');
+      sfx.siren();
 
-      if (md.disasterType === 'meteor') {
-        title.textContent = '☄️ METEOR SHOWER!';
-        sub.textContent = 'Run out of the red ground impact rings!';
-        md.tornado.visible = false;
-      } else if (md.disasterType === 'tornado') {
-        title.textContent = '🌪️ HIGHLAND TORNADO!';
-        sub.textContent = 'Stay clear of the swirling vortex!';
-        md.tornado.visible = true;
-      } else if (md.disasterType === 'blizzard') {
-        title.textContent = '❄️ MOUNTAIN BLIZZARD!';
-        sub.textContent = 'Shelter under the Gazebo Roof or keep dashing!';
-        md.tornado.visible = false;
-      } else if (md.disasterType === 'flood') {
-        title.textContent = '🌊 FLASH FLOOD!';
-        sub.textContent = 'Climb onto the Watchtower & Stone Platforms!';
-        md.tornado.visible = false;
-      }
-
-      sfx.countdown(true);
-      setTimeout(() => banner.classList.add('hidden'), 2600);
+      clearTimeout(md.bannerTimeout);
+      md.bannerTimeout = setTimeout(() => {
+        banner.classList.add('hidden');
+      }, 2800);
     }
 
-    /* =========================================================================
-       9. MAIN SIMULATION UPDATE LOOP (PHYSICS, AI BOTS & 6 MINIGAME RULES)
-       ========================================================================= */
-    function updateGameSimulation(dt, timeSec) {
-      updateParticles(dt);
-
-      if (gameWorld.phase === 'intro') {
-        gameWorld.phaseTimer -= dt;
-        const sec = Math.max(1, Math.ceil(gameWorld.phaseTimer));
-        const numEl = document.getElementById('introCountdownNum');
-        if (numEl.textContent !== String(sec)) {
-          numEl.textContent = String(sec);
-          sfx.countdown(false);
-        }
-        if (gameWorld.phaseTimer <= 0) {
-          document.getElementById('introOverlay').classList.add('hidden');
-          gameWorld.phase = 'active';
-          gameWorld.phaseTimer = gameWorld.currentMinigame.duration;
-          sfx.countdown(true);
-        }
-        return;
-      }
-
-      if (gameWorld.phase !== 'active') return;
-
-      gameWorld.phaseTimer -= dt;
-      document.getElementById('hudTimerValue').textContent = `${Math.max(0, gameWorld.phaseTimer).toFixed(1)}s`;
-
-      const mgId = gameWorld.currentMinigame.id;
-
-      // Move all active players (Human + AI Difficulty-Scaled Bots)
-      gameWorld.players.forEach((p, idx) => {
-        if (!p.alive) return;
-        if (mgId === 'hide_and_seek' && p.isSeeker && gameWorld.mgData.subPhase === 'hide') {
-          // Seeker waits during hide countdown
-          animateCharacterRig(p, false, dt, timeSec);
-          return;
-        }
-        stepPlayerPhysics(p, idx, dt, timeSec);
-      });
-
-      // Execute Minigame-Specific Logic
-      if (mgId === 'hide_and_seek') updateHideAndSeek(dt);
-      else if (mgId === 'floor_is_lava') updateFloorIsLava(dt);
-      else if (mgId === 'natural_disasters') updateNaturalDisasters(dt, timeSec);
-      else if (mgId === 'hot_potato') updateHotPotato(dt);
-      else if (mgId === 'police_chase') updatePoliceChase(dt, timeSec);
-      else if (mgId === 'king_of_summit') updateKingOfSummit(dt, timeSec);
-
-      updateGameHud();
-
-      if (gameWorld.phaseTimer <= 0 && gameWorld.phase === 'active') {
-        finishMinigameRound();
-      }
+    /* ---------------- AI DIFFICULTY-DRIVEN PATH-TRACKING & HAZARD BRAIN ---------------- */
+    function isPointInsidePlatformXZ(px, pz, plat, pad = 0) {
+      return Math.abs(px - plat.x) <= (plat.w * 0.5 + pad) &&
+             Math.abs(pz - plat.z) <= (plat.d * 0.5 + pad);
     }
 
-    function stepPlayerPhysics(p, idx, dt, timeSec) {
-      if (p.dashTimer > 0) p.dashTimer = Math.max(0, p.dashTimer - dt);
-      if (p.dashCooldown > 0) p.dashCooldown = Math.max(0, p.dashCooldown - dt);
-      if (p.stunTimer > 0) {
-        p.stunTimer = Math.max(0, p.stunTimer - dt);
-        return;
-      }
-
-      let mvX = 0;
-      let mvZ = 0;
-      let wantJump = false;
-      let wantAction = false;
-
-      if (!p.isBot) {
-        const ctrl = getHumanMoveInput(p.slotType);
-        mvX = ctrl.vx;
-        mvZ = ctrl.vz;
-        wantJump = ctrl.jump;
-        wantAction = ctrl.action;
-      } else {
-        const ai = computeBotDecision(p, idx, dt);
-        mvX = ai.vx;
-        mvZ = ai.vz;
-        wantJump = ai.jump;
-        wantAction = ai.action;
-      }
-
-      if (wantAction && p.dashCooldown <= 0) {
-        p.dashTimer = 0.25;
-        p.dashCooldown = 1.6;
-        if (!p.isBot) sfx.dash();
-        spawnBurst(p.x, p.y + 0.8, p.z, 0x38bdf8, 8);
-      }
-
-      if (wantJump && p.onGround) {
-        p.vy = 11.2;
-        p.onGround = false;
-        if (!p.isBot) sfx.jump();
-      }
-
-      const diffCfg = AI_DIFFICULTIES[appState.aiDifficulty];
-      let speed = 8.4 * (p.isBot ? diffCfg.speedMult : 1.0);
-      if (p.dashTimer > 0) speed *= 1.85;
-      if (p.isCop && p.dashTimer > 0) speed *= 1.15;
-
-      p.vx = mvX * speed;
-      p.vz = mvZ * speed;
-      p.vy -= 26.0 * dt;
-
-      const prevY = p.y;
-      p.x += p.vx * dt;
-      p.z += p.vz * dt;
-      p.y += p.vy * dt;
-
-      // Platform & Obstacle Collisions (Zero Noclip)
-      p.onGround = false;
+    function getSupportHeightAt(px, pz, currentY) {
+      let bestTop = 0;
       for (const plat of gameWorld.platforms) {
-        const halfW = plat.w / 2 + p.radius * 0.6;
-        const halfD = plat.d / 2 + p.radius * 0.6;
-        const topY = plat.y + plat.h / 2;
-        const botY = plat.y - plat.h / 2;
-
-        const insideXZ = Math.abs(p.x - plat.x) <= halfW && Math.abs(p.z - plat.z) <= halfD;
-        if (insideXZ && p.vy <= 0 && prevY >= topY - 0.3 && p.y <= topY + 0.08) {
-          p.y = topY;
-          p.vy = 0;
-          p.onGround = true;
-        } else if (plat.solidSide && p.y + 1.6 > botY + 0.15 && p.y < topY - 0.15) {
-          const ovX = (plat.w / 2 + p.radius) - Math.abs(p.x - plat.x);
-          const ovZ = (plat.d / 2 + p.radius) - Math.abs(p.z - plat.z);
-          if (ovX > 0 && ovZ > 0) {
-            if (ovX < ovZ) p.x += p.x >= plat.x ? ovX : -ovX;
-            else p.z += p.z >= plat.z ? ovZ : -ovZ;
+        if (isPointInsidePlatformXZ(px, pz, plat, 0.2)) {
+          const topY = plat.y + plat.h * 0.5;
+          if (topY <= currentY + 0.45 && topY > bestTop) {
+            bestTop = topY;
           }
         }
       }
-
-      // Bounce Pads
-      for (const bp of gameWorld.bouncePads) {
-        if (bp.cooldown > 0) bp.cooldown -= dt;
-        if (bp.cooldown <= 0 && Math.hypot(p.x - bp.x, p.z - bp.z) <= bp.r && Math.abs(p.y - bp.y) < 1.1) {
-          bp.cooldown = 0.4;
-          p.vy = bp.vy;
-          p.onGround = false;
-          if (!p.isBot) sfx.jump();
-          spawnBurst(bp.x, bp.y + 0.4, bp.z, 0xfbbf24, 10);
-        }
-      }
-
-      // Arena Radial Boundary Clamp
-      const distCenter = Math.hypot(p.x, p.z);
-      const maxR = gameWorld.arenaRadius - 1.0;
-      if (distCenter > maxR) {
-        p.x = (p.x / distCenter) * maxR;
-        p.z = (p.z / distCenter) * maxR;
-      }
-      if (p.y < 0) {
-        p.y = 0;
-        p.vy = 0;
-        p.onGround = true;
-      }
-
-      p.rigObj.root.position.set(p.x, p.y, p.z);
-      animateCharacterRig(p, Math.hypot(p.vx, p.vz) > 0.35, dt, timeSec);
+      return bestTop;
     }
 
-    function animateCharacterRig(p, isMoving, dt, timeSec) {
-      const rig = p.rigObj;
-      if (isMoving) {
-        const targetYaw = Math.atan2(p.vx, p.vz);
-        let diff = targetYaw - rig.root.rotation.y;
-        while (diff < -Math.PI) diff += Math.PI * 2;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        rig.root.rotation.y += diff * Math.min(1, dt * 14);
-      }
+    // Detects nearby players (threats, targets, and crowd separation) within senseRadius
+    function senseNearbyPlayers(bot, idx, diff) {
+      let nearestThreat = null;
+      let nearestThreatDist = Infinity;
+      let nearestPrey = null;
+      let nearestPreyDist = Infinity;
+      let sepX = 0;
+      let sepZ = 0;
 
-      if (!p.onGround) {
-        rig.parts.legL.rotation.x = -0.45;
-        rig.parts.legR.rotation.x = 0.45;
-        rig.parts.armL.rotation.x = -0.75;
-        rig.parts.armR.rotation.x = -0.75;
-      } else if (isMoving) {
-        p.walkCycle += dt * 12;
-        const swing = Math.sin(p.walkCycle) * 0.65;
-        rig.parts.legL.rotation.x = swing;
-        rig.parts.legR.rotation.x = -swing;
-        rig.parts.armL.rotation.x = -swing * 0.85;
-        rig.parts.armR.rotation.x = swing * 0.85;
-        rig.parts.bodyPivot.position.y = Math.abs(Math.cos(p.walkCycle)) * 0.08;
-      } else {
-        rig.parts.legL.rotation.x *= 0.82;
-        rig.parts.legR.rotation.x *= 0.82;
-        rig.parts.armL.rotation.x *= 0.82;
-        rig.parts.armR.rotation.x *= 0.82;
-        rig.parts.bodyPivot.position.y = Math.sin(timeSec * 3.5) * 0.03;
-      }
-    }
-
-    /* ---------------- AI DIFFICULTY-DRIVEN BOT BRAIN ---------------- */
-    function computeBotDecision(bot, idx, dt) {
-      const diff = AI_DIFFICULTIES[appState.aiDifficulty];
       const mgId = gameWorld.currentMinigame.id;
-      bot.aiTimer -= dt;
+      const md = gameWorld.mgData || {};
 
-      if (bot.aiTimer <= 0) {
-        bot.aiTimer = diff.thinkInterval * (0.8 + Math.random() * 0.4);
+      for (let i = 0; i < gameWorld.players.length; i++) {
+        if (i === idx) continue;
+        const other = gameWorld.players[i];
+        if (!other.alive) continue;
+
+        const dx = other.x - bot.x;
+        const dz = other.z - bot.z;
+        const dist = Math.hypot(dx, dz) || 0.001;
+
+        // Soft personal-space repulsion so bots don't clump together
+        if (dist < 2.1) {
+          const push = (2.1 - dist) / 2.1;
+          sepX -= (dx / dist) * push * 0.85;
+          sepZ -= (dz / dist) * push * 0.85;
+        }
+
+        if (dist > diff.playerSenseRadius) continue;
+
+        let isThreat = false;
+        let isPrey = false;
 
         if (mgId === 'hide_and_seek') {
-          if (bot.isSeeker) {
-            const hiders = gameWorld.players.filter(p => p.alive && !p.isSeeker);
-            if (hiders.length > 0) {
-              const target = hiders.reduce((a, b) =>
-                Math.hypot(a.x - bot.x, a.z - bot.z) < Math.hypot(b.x - bot.x, b.z - bot.z) ? a : b
-              );
-              bot.aiGoalX = target.x;
-              bot.aiGoalZ = target.z;
-            }
-          } else {
-            const seeker = gameWorld.players.find(p => p.isSeeker);
-            if (seeker && Math.hypot(seeker.x - bot.x, seeker.z - bot.z) < 12 * diff.foresight) {
-              bot.aiGoalX = bot.x + (bot.x - seeker.x) * 1.4;
-              bot.aiGoalZ = bot.z + (bot.z - seeker.z) * 1.4;
-            } else if (Math.random() < 0.35) {
-              const spots = [[-13, -13], [14, -12], [-14, 13], [13, 14], [0, -11], [0, 11]];
-              const s = spots[idx % spots.length];
-              bot.aiGoalX = s[0];
-              bot.aiGoalZ = s[1];
-            }
-          }
-        } else if (mgId === 'floor_is_lava') {
-          // Climb progressively higher pillars
-          const highPlats = gameWorld.platforms
-            .filter(pl => pl.y > 0)
-            .sort((a, b) => (b.y + b.h / 2) - (a.y + a.h / 2));
-          const targetPlat = highPlats[Math.min(highPlats.length - 1, Math.floor((1 - diff.jumpSkill) * 4))];
-          if (targetPlat) {
-            bot.aiGoalX = targetPlat.x;
-            bot.aiGoalZ = targetPlat.z;
-          }
-        } else if (mgId === 'natural_disasters') {
-          const md = gameWorld.mgData;
-          if (md.disasterType === 'flood') {
-            bot.aiGoalX = -8; bot.aiGoalZ = -6;
-          } else if (md.disasterType === 'blizzard') {
-            bot.aiGoalX = 8; bot.aiGoalZ = -8;
-          } else if (md.disasterType === 'tornado') {
-            bot.aiGoalX = bot.x + (bot.x - md.tornadoX) * 1.5;
-            bot.aiGoalZ = bot.z + (bot.z - md.tornadoZ) * 1.5;
-          } else {
-            bot.aiGoalX = (Math.random() - 0.5) * 28;
-            bot.aiGoalZ = (Math.random() - 0.5) * 28;
-          }
+          if (bot.isSeeker && !other.isSeeker) isPrey = true;
+          else if (!bot.isSeeker && other.isSeeker) isThreat = true;
         } else if (mgId === 'hot_potato') {
-          const holder = gameWorld.players[gameWorld.mgData.holderIdx];
-          if (holder && holder.slotIdx === idx) {
-            const others = gameWorld.players.filter(p => p.alive && p.slotIdx !== idx);
-            if (others.length > 0) {
-              const nearest = others.reduce((a, b) =>
-                Math.hypot(a.x - bot.x, a.z - bot.z) < Math.hypot(b.x - bot.x, b.z - bot.z) ? a : b
-              );
-              bot.aiGoalX = nearest.x;
-              bot.aiGoalZ = nearest.z;
-            }
-          } else if (holder) {
-            bot.aiGoalX = bot.x + (bot.x - holder.x) * 1.5;
-            bot.aiGoalZ = bot.z + (bot.z - holder.z) * 1.5;
-          }
+          if (md.holderIdx === idx) isPrey = true;
+          else if (md.holderIdx === i) isThreat = true;
         } else if (mgId === 'police_chase') {
-          if (bot.isCop) {
-            const runners = gameWorld.players.filter(p => p.alive && !p.isCop);
-            if (runners.length > 0) {
-              const target = runners[0];
-              bot.aiGoalX = target.x;
-              bot.aiGoalZ = target.z;
-            }
-          } else {
-            const coins = (gameWorld.mgData.coins || []).filter(c => c.active);
-            if (coins.length > 0) {
-              const nearest = coins.reduce((a, b) =>
-                Math.hypot(a.x - bot.x, a.z - bot.z) < Math.hypot(b.x - bot.x, b.z - bot.z) ? a : b
-              );
-              bot.aiGoalX = nearest.x;
-              bot.aiGoalZ = nearest.z;
+          if (bot.isCop && !other.isCop) isPrey = true;
+          else if (!bot.isCop && other.isCop) isThreat = true;
+        } else if (mgId === 'king_of_summit') {
+          if (md.crownHolderIdx === idx) isThreat = true;
+          else if (md.crownHolderIdx === i) isPrey = true;
+        }
+
+        // Velocity-predicted position for smarter interception or evasion
+        const leadTime = Math.min(0.55, (dist / 12) * 0.42 * diff.foresight);
+        const predX = other.x + (other.vx || 0) * leadTime;
+        const predZ = other.z + (other.vz || 0) * leadTime;
+
+        if (isThreat && dist < nearestThreatDist) {
+          nearestThreatDist = dist;
+          nearestThreat = { player: other, dist, predX, predZ };
+        }
+        if (isPrey && dist < nearestPreyDist) {
+          nearestPreyDist = dist;
+          nearestPrey = { player: other, dist, predX, predZ };
+        }
+      }
+
+      return { nearestThreat, nearestPrey, sepX, sepZ };
+    }
+
+    // Multi-whisker wall, arena-rim, climbable-ledge & drop-off detector
+    function senseNearbyWallsAndLedges(bot, desiredDirX, desiredDirZ, diff, lethalFloorY) {
+      let avoidX = 0;
+      let avoidZ = 0;
+      let shouldJump = false;
+
+      // 1. Circular Arena Boundary Repulsion
+      const distCenter = Math.hypot(bot.x, bot.z);
+      const safeRim = gameWorld.arenaRadius - 2.3;
+      if (distCenter > safeRim && distCenter > 0.01) {
+        const rimForce = ((distCenter - safeRim) / 1.8) * 1.9;
+        avoidX -= (bot.x / distCenter) * rimForce;
+        avoidZ -= (bot.z / distCenter) * rimForce;
+      }
+
+      const heading = Math.atan2(desiredDirZ, desiredDirX);
+      const whiskerAngles = [-0.95, -0.45, 0, 0.45, 0.95];
+      const whiskerWeights = [0.55, 0.85, 1.15, 0.85, 0.55];
+      const senseDist = diff.wallSenseDist;
+
+      for (let w = 0; w < whiskerAngles.length; w++) {
+        const ang = heading + whiskerAngles[w];
+        const rayX = Math.cos(ang);
+        const rayZ = Math.sin(ang);
+
+        for (const stepRatio of [0.42, 0.78, 1.0]) {
+          const probeDist = senseDist * stepRatio;
+          const px = bot.x + rayX * probeDist;
+          const pz = bot.z + rayZ * probeDist;
+
+          // Check outer arena rim along whisker
+          if (Math.hypot(px, pz) > gameWorld.arenaRadius - 1.35) {
+            const strength = (1.15 - stepRatio * 0.5) * whiskerWeights[w];
+            avoidX -= rayX * strength;
+            avoidZ -= rayZ * strength;
+            break;
+          }
+
+          // Check solid platforms & climbable ledges
+          let hitBlockingWall = false;
+          for (const plat of gameWorld.platforms) {
+            if (!plat.solidSide) continue;
+            if (!isPointInsidePlatformXZ(px, pz, plat, bot.radius + 0.25)) continue;
+
+            const topY = plat.y + plat.h * 0.5;
+            const botY = plat.y - plat.h * 0.5;
+            const heightDiff = topY - bot.y;
+
+            if (heightDiff > 0.22 && heightDiff <= 2.45) {
+              // Climbable step/tier! Trigger jump on forward whiskers
+              if (Math.abs(whiskerAngles[w]) <= 0.5 && probeDist <= 2.65) {
+                shouldJump = true;
+              }
+            } else if (heightDiff > 2.45 && bot.y < topY - 0.2 && bot.y + 1.6 > botY) {
+              // Unclimbable wall (cottage, hedge, tall spire): steer tangentially around it
+              hitBlockingWall = true;
+              const strength = (1.3 - stepRatio * 0.55) * whiskerWeights[w] * 1.45;
+              avoidX -= rayX * strength;
+              avoidZ -= rayZ * strength;
+              // Add tangential slide bias so bot smoothly rounds corners instead of stalling
+              const tangentSign = whiskerAngles[w] >= 0 ? -1 : 1;
+              avoidX += -rayZ * tangentSign * strength * 0.7;
+              avoidZ += rayX * tangentSign * strength * 0.7;
+              break;
             }
           }
-        } else if (mgId === 'king_of_summit') {
-          const md = gameWorld.mgData;
-          if (md.crownHolderIdx === idx) {
-            const ang = performance.now() * 0.002 + idx;
-            bot.aiGoalX = Math.cos(ang) * 12;
-            bot.aiGoalZ = Math.sin(ang) * 12;
-          } else if (md.crownHolderIdx >= 0) {
-            const king = gameWorld.players[md.crownHolderIdx];
-            bot.aiGoalX = king.x;
-            bot.aiGoalZ = king.z;
-          } else {
-            bot.aiGoalX = md.crownX;
-            bot.aiGoalZ = md.crownZ;
+          if (hitBlockingWall) break;
+
+          // Check lethal drop-offs (e.g., rising lava or flash flood below platform)
+          if (lethalFloorY > -0.2 && bot.y > lethalFloorY + 0.5) {
+            const futureSupport = getSupportHeightAt(px, pz, bot.y);
+            if (futureSupport <= lethalFloorY + 0.25 && !shouldJump) {
+              const edgeForce = (1.1 - stepRatio * 0.4) * whiskerWeights[w] * 1.35;
+              avoidX -= rayX * edgeForce;
+              avoidZ -= rayZ * edgeForce;
+            }
           }
         }
       }
 
-      const dx = bot.aiGoalX - bot.x;
-      const dz = bot.aiGoalZ - bot.z;
-      const dist = Math.hypot(dx, dz) || 1;
-      const needJump = (mgId === 'floor_is_lava' || mgId === 'king_of_summit') && dist > 2.2 && Math.random() < 0.09 * diff.jumpSkill;
+      return { avoidX, avoidZ, shouldJump };
+    }
+
+    // Evaluates lethal hazards (meteors, tornado, lava, flood, bomb) & minigame tactics
+    function evaluateScenarioAndHazards(bot, idx, diff, radar) {
+      const mgId = gameWorld.currentMinigame.id;
+      const md = gameWorld.mgData || {};
+      let goalX = bot.aiGoalX;
+      let goalZ = bot.aiGoalZ;
+      let emergencyX = 0;
+      let emergencyZ = 0;
+      let wantDash = false;
+      let wantJump = false;
+      let lethalFloorY = -1.0;
+
+      if (mgId === 'hide_and_seek') {
+        const seeker = gameWorld.players[md.seekerIdx];
+        if (bot.isSeeker) {
+          if (radar.nearestPrey) {
+            goalX = radar.nearestPrey.predX;
+            goalZ = radar.nearestPrey.predZ;
+            if (radar.nearestPrey.dist < 4.2 && Math.random() < diff.actionChance) wantDash = true;
+          } else if (bot.aiTimer <= 0) {
+            const patrol = [[-13, -13], [14, -12], [-14, 13], [13, 14], [0, -11], [0, 11]];
+            const pt = patrol[(idx + Math.floor(performance.now() * 0.0005)) % patrol.length];
+            goalX = pt[0];
+            goalZ = pt[1];
+          }
+        } else {
+          // Hider: pick cover behind cottages/hedges away from Seeker's sightline
+          if (bot.aiTimer <= 0 || (radar.nearestThreat && radar.nearestThreat.dist < 9.5)) {
+            const covers = [
+              [-10, -10], [11, -9], [-11, 10], [10, 11],
+              [0, -8], [0, 8], [-8, 0], [8, 0]
+            ];
+            let bestCover = covers[idx % covers.length];
+            let bestScore = -Infinity;
+            for (const c of covers) {
+              const sx = seeker ? seeker.x : 0;
+              const sz = seeker ? seeker.z : 0;
+              const vx = c[0] - sx;
+              const vz = c[1] - sz;
+              const vl = Math.hypot(vx, vz) || 1;
+              // Stand on the far side of the cover object opposite the Seeker
+              const hideX = Math.max(-19, Math.min(19, c[0] + (vx / vl) * 3.5));
+              const hideZ = Math.max(-19, Math.min(19, c[1] + (vz / vl) * 3.5));
+              const distFromSeeker = Math.hypot(hideX - sx, hideZ - sz);
+              const distFromBot = Math.hypot(hideX - bot.x, hideZ - bot.z);
+              const score = distFromSeeker * 1.4 - distFromBot * 0.45;
+              if (score > bestScore) {
+                bestScore = score;
+                bestCover = [hideX, hideZ];
+              }
+            }
+            goalX = bestCover[0];
+            goalZ = bestCover[1];
+          }
+          if (radar.nearestThreat && radar.nearestThreat.dist < 8.5 * diff.dangerReact) {
+            const fx = bot.x - radar.nearestThreat.predX;
+            const fz = bot.z - radar.nearestThreat.predZ;
+            const fl = Math.hypot(fx, fz) || 1;
+            emergencyX += (fx / fl) * 2.2;
+            emergencyZ += (fz / fl) * 2.2;
+            if (radar.nearestThreat.dist < 4.5 && Math.random() < diff.actionChance) wantDash = true;
+          }
+        }
+
+      } else if (mgId === 'floor_is_lava') {
+        lethalFloorY = md.lavaY ?? -0.4;
+        // Find reachable elevated platforms or bounce pads above rising lava
+        const candidates = [];
+        for (const pl of gameWorld.platforms) {
+          if (pl.y <= 0) continue;
+          const topY = pl.y + pl.h * 0.5;
+          if (topY < lethalFloorY + 0.8) continue;
+          const reachableStep = topY <= bot.y + 2.55;
+          const d = Math.hypot(pl.x - bot.x, pl.z - bot.z);
+          const score = topY * 3.2 - d * 0.65 + (reachableStep ? 8.0 : -4.0);
+          candidates.push({ x: pl.x, z: pl.z, topY, score });
+        }
+        for (const bp of gameWorld.bouncePads) {
+          if (bp.y >= lethalFloorY - 0.1) {
+            const d = Math.hypot(bp.x - bot.x, bp.z - bot.z);
+            candidates.push({ x: bp.x, z: bp.z, topY: 7.5, score: 18.0 - d * 0.8 });
+          }
+        }
+        candidates.sort((a, b) => b.score - a.score);
+        if (candidates.length > 0) {
+          goalX = candidates[0].x;
+          goalZ = candidates[0].z;
+        }
+        // Mid-air dash toward target platform if airborne and close
+        if (!bot.onGround && bot.vy < 1.5 && Math.hypot(goalX - bot.x, goalZ - bot.z) < 4.2 && Math.random() < diff.actionChance * 0.6) {
+          wantDash = true;
+        }
+
+      } else if (mgId === 'natural_disasters') {
+        if (md.disasterType === 'flood') {
+          lethalFloorY = Math.max(0.2, md.floodY ?? 0);
+          // Climb onto the tall wooden watchtower (-8, -6) or stone block (9, 7)
+          const dTower = Math.hypot(-8 - bot.x, -6 - bot.z);
+          const dStone = Math.hypot(9 - bot.x, 7 - bot.z);
+          if (dTower <= dStone + 3) { goalX = -8; goalZ = -6; }
+          else { goalX = 9; goalZ = 7; }
+        } else if (md.disasterType === 'blizzard') {
+          // Shelter under the Gazebo roof at (8, -8) while offsetting upwind (-X)
+          goalX = 7.2;
+          goalZ = -8.0;
+          if (bot.x > 13.5) wantDash = true;
+        } else if (md.disasterType === 'tornado') {
+          const tx = md.tornadoX ?? 0;
+          const tz = md.tornadoZ ?? -14;
+          const dx = bot.x - tx;
+          const dz = bot.z - tz;
+          const dist = Math.hypot(dx, dz) || 1;
+          if (dist < 11.5 * diff.dangerReact) {
+            // Blend outward escape + tangential breakaway from vortex suction
+            const urg = ((11.5 - dist) / 11.5) * 2.8 * diff.dangerReact;
+            emergencyX += ((dx / dist) + (-dz / dist) * 0.45) * urg;
+            emergencyZ += ((dz / dist) + (dx / dist) * 0.45) * urg;
+            if (dist < 5.0 && Math.random() < diff.actionChance) wantDash = true;
+          } else if (bot.aiTimer <= 0) {
+            goalX = -Math.sign(tx || 1) * 11;
+            goalZ = -Math.sign(tz || 1) * 11;
+          }
+        } else {
+          // Meteor Shower: actively scan all red impact rings and evade lethal blast radius!
+          if (bot.aiTimer <= 0) {
+            goalX = (Math.random() - 0.5) * 24;
+            goalZ = (Math.random() - 0.5) * 24;
+          }
+          for (const m of (md.meteors || [])) {
+            const dx = bot.x - m.x;
+            const dz = bot.z - m.z;
+            const dist = Math.hypot(dx, dz) || 0.01;
+            const safeDist = 4.6 * diff.dangerReact;
+            if (dist < safeDist) {
+              const timeUrgency = 1.0 / Math.max(0.25, m.timer);
+              const push = ((safeDist - dist) / safeDist) * 2.4 * timeUrgency;
+              emergencyX += (dx / dist) * push;
+              emergencyZ += (dz / dist) * push;
+              if (dist < 3.1 && m.timer < 0.75 && Math.random() < diff.actionChance) {
+                wantDash = true;
+              }
+            }
+          }
+        }
+
+      } else if (mgId === 'hot_potato') {
+        const isHolder = (md.holderIdx === idx);
+        if (isHolder) {
+          if (radar.nearestPrey) {
+            goalX = radar.nearestPrey.predX;
+            goalZ = radar.nearestPrey.predZ;
+            if (radar.nearestPrey.dist < 3.9 && Math.random() < diff.actionChance) wantDash = true;
+          }
+        } else if (radar.nearestThreat) {
+          const fx = bot.x - radar.nearestThreat.predX;
+          const fz = bot.z - radar.nearestThreat.predZ;
+          const fl = Math.hypot(fx, fz) || 1;
+          // Curve around center so fleeing bot never traps itself in a corner
+          goalX = bot.x + (fx / fl) * 9 - bot.x * 0.25;
+          goalZ = bot.z + (fz / fl) * 9 - bot.z * 0.25;
+          if (radar.nearestThreat.dist < 4.5 && Math.random() < diff.actionChance) wantDash = true;
+        }
+
+      } else if (mgId === 'police_chase') {
+        if (bot.isCop) {
+          if (radar.nearestPrey) {
+            goalX = radar.nearestPrey.predX;
+            goalZ = radar.nearestPrey.predZ;
+            if (radar.nearestPrey.dist < 4.5 && Math.random() < diff.actionChance) wantDash = true;
+          }
+        } else {
+          // Outlaw: pick highest-value safe coin away from the Sheriff
+          const cop = gameWorld.players[md.copIdx];
+          const activeCoins = (md.coins || []).filter(c => c.active);
+          if (activeCoins.length > 0) {
+            let bestCoin = activeCoins[0];
+            let bestCoinScore = -Infinity;
+            for (const c of activeCoins) {
+              const dBot = Math.hypot(c.x - bot.x, c.z - bot.z);
+              const dCop = cop ? Math.hypot(c.x - cop.x, c.z - cop.z) : 20;
+              const score = dCop * 0.85 - dBot;
+              if (score > bestCoinScore) {
+                bestCoinScore = score;
+                bestCoin = c;
+              }
+            }
+            goalX = bestCoin.x;
+            goalZ = bestCoin.z;
+          }
+          if (radar.nearestThreat && radar.nearestThreat.dist < 9.0 * diff.dangerReact) {
+            const fx = bot.x - radar.nearestThreat.predX;
+            const fz = bot.z - radar.nearestThreat.predZ;
+            const fl = Math.hypot(fx, fz) || 1;
+            emergencyX += (fx / fl) * 2.1;
+            emergencyZ += (fz / fl) * 2.1;
+            if (radar.nearestThreat.dist < 4.8 && Math.random() < diff.actionChance) wantDash = true;
+          }
+        }
+
+      } else if (mgId === 'king_of_summit') {
+        if (md.crownHolderIdx === idx) {
+          // Crown Holder: kite along the summit & upper terrace away from challengers
+          const ang = performance.now() * 0.0018 + idx * 1.5;
+          goalX = Math.cos(ang) * 5.2;
+          goalZ = Math.sin(ang) * 5.2;
+          if (radar.nearestThreat && radar.nearestThreat.dist < 6.5) {
+            const fx = bot.x - radar.nearestThreat.predX;
+            const fz = bot.z - radar.nearestThreat.predZ;
+            const fl = Math.hypot(fx, fz) || 1;
+            emergencyX += (fx / fl) * 1.9;
+            emergencyZ += (fz / fl) * 1.9;
+            if (radar.nearestThreat.dist < 4.0 && Math.random() < diff.actionChance) wantDash = true;
+          }
+        } else {
+          // Challenger: climb tiered summit or use corner bounce pads to reach the Crown
+          const targetX = radar.nearestPrey ? radar.nearestPrey.predX : (md.crownX ?? 0);
+          const targetZ = radar.nearestPrey ? radar.nearestPrey.predZ : (md.crownZ ?? 0);
+          if (bot.y < 1.2 && Math.hypot(bot.x, bot.z) > 12.5) {
+            // If near a corner bounce pad on ground level, take it for fast summit launch
+            const bp1 = Math.hypot(-14 - bot.x, -14 - bot.z);
+            const bp2 = Math.hypot(14 - bot.x, 14 - bot.z);
+            if (bp1 < 5.5) { goalX = -14; goalZ = -14; }
+            else if (bp2 < 5.5) { goalX = 14; goalZ = 14; }
+            else { goalX = targetX; goalZ = targetZ; }
+          } else {
+            goalX = targetX;
+            goalZ = targetZ;
+          }
+          if (radar.nearestPrey && radar.nearestPrey.dist < 3.6 && Math.random() < diff.actionChance) {
+            wantDash = true;
+          }
+        }
+      }
+
+      bot.aiGoalX = goalX;
+      bot.aiGoalZ = goalZ;
+
+      return { goalX, goalZ, emergencyX, emergencyZ, wantDash, wantJump, lethalFloorY };
+    }
+
+    function computeBotDecision(bot, idx, dt) {
+      const diff = AI_DIFFICULTIES[appState.aiDifficulty];
+      bot.aiTimer -= dt;
+
+      // Stuck-recovery check: if bot barely moved over 0.65s, pick a fresh lateral escape waypoint
+      bot.stuckTimer += dt;
+      if (bot.stuckTimer >= 0.65) {
+        const moved = Math.hypot(bot.x - bot.lastCheckX, bot.z - bot.lastCheckZ);
+        bot.lastCheckX = bot.x;
+        bot.lastCheckZ = bot.z;
+        bot.stuckTimer = 0;
+        if (moved < 0.45 && !(gameWorld.currentMinigame.id === 'hide_and_seek' && !bot.isSeeker)) {
+          const sideAng = Math.atan2(bot.aiGoalZ - bot.z, bot.aiGoalX - bot.x) + (Math.random() < 0.5 ? 1.35 : -1.35);
+          bot.aiGoalX = Math.max(-19, Math.min(19, bot.x + Math.cos(sideAng) * 7));
+          bot.aiGoalZ = Math.max(-19, Math.min(19, bot.z + Math.sin(sideAng) * 7));
+          bot.aiTimer = 0.45;
+        }
+      }
+
+      const radar = senseNearbyPlayers(bot, idx, diff);
+      const scenario = evaluateScenarioAndHazards(bot, idx, diff, radar);
+      if (bot.aiTimer <= 0) {
+        bot.aiTimer = diff.thinkInterval * (0.85 + Math.random() * 0.3);
+      }
+
+      // Base seek vector toward scenario goal + lethal hazard emergency override
+      const gdx = scenario.goalX - bot.x;
+      const gdz = scenario.goalZ - bot.z;
+      const gDist = Math.hypot(gdx, gdz);
+      let seekX = gDist > 0.35 ? gdx / gDist : 0;
+      let seekZ = gDist > 0.35 ? gdz / gDist : 0;
+
+      seekX += scenario.emergencyX + radar.sepX;
+      seekZ += scenario.emergencyZ + radar.sepZ;
+
+      const sLen = Math.hypot(seekX, seekZ);
+      const normDirX = sLen > 0.01 ? seekX / sLen : (bot.steerX || 1);
+      const normDirZ = sLen > 0.01 ? seekZ / sLen : (bot.steerZ || 0);
+
+      // Multi-whisker wall, ledge & drop-off detection
+      const nav = senseNearbyWallsAndLedges(bot, normDirX, normDirZ, diff, scenario.lethalFloorY);
+
+      let finalX = seekX + nav.avoidX * 1.45;
+      let finalZ = seekZ + nav.avoidZ * 1.45;
+      const fLen = Math.hypot(finalX, finalZ);
+      if (fLen > 0.01) {
+        finalX /= fLen;
+        finalZ /= fLen;
+      }
+
+      // Smooth steering interpolation prevents jitter while staying responsive
+      const turnRate = Math.min(1, dt * (10 + diff.foresight * 5));
+      bot.steerX += (finalX - bot.steerX) * turnRate;
+      bot.steerZ += (finalZ - bot.steerZ) * turnRate;
+
+      const outLen = Math.hypot(bot.steerX, bot.steerZ);
+      const shouldJump = (nav.shouldJump || scenario.wantJump) && Math.random() < (0.65 + diff.jumpSkill * 0.35);
 
       return {
-        vx: dist > 0.6 ? dx / dist : 0,
-        vz: dist > 0.6 ? dz / dist : 0,
-        jump: needJump,
-        action: dist < 4.5 && Math.random() < diff.actionChance
+        vx: outLen > 0.15 ? bot.steerX / Math.max(1, outLen) : 0,
+        vz: outLen > 0.15 ? bot.steerZ / Math.max(1, outLen) : 0,
+        jump: shouldJump,
+        action: scenario.wantDash
       };
     }
 
@@ -2503,7 +3402,6 @@
       document.getElementById('hudObjectiveText').textContent =
         `Seeker (${seeker.shortName}) is hunting!`;
 
-      // Tag check
       const tagDist = seeker.dashTimer > 0 ? 2.4 : 1.65;
       gameWorld.players.forEach((p, idx) => {
         if (idx === md.seekerIdx || !p.alive) return;
@@ -2616,7 +3514,6 @@
           }
         });
       } else if (md.disasterType === 'blizzard') {
-        // Strong wind push unless sheltered under Gazebo Roof at (8, -8)
         gameWorld.players.forEach(p => {
           if (!p.alive) return;
           const underRoof = Math.hypot(p.x - 8, p.z + 8) < 4.5;
@@ -2665,14 +3562,12 @@
         sfx.tick(md.fuseTimer < 2.5);
       }
 
-      // Hover Hot Potato above current holder
       md.potatoMesh.position.set(holder.x, holder.y + 2.55, holder.z);
       md.potatoMesh.rotation.y += dt * 5;
 
       document.getElementById('hudObjectiveText').textContent =
         `🥔 ${holder.shortName} has the Hot Potato! (${Math.max(0, md.fuseTimer).toFixed(1)}s)`;
 
-      // Check pass collision
       if (md.passCooldown <= 0) {
         for (const other of alive) {
           if (other.slotIdx === holder.slotIdx) continue;
@@ -2710,12 +3605,10 @@
       const md = gameWorld.mgData;
       const cop = gameWorld.players[md.copIdx];
 
-      // Flash Red/Blue Siren Beacon
       const flash = Math.sin(timeSec * 16) > 0;
       md.redBeacon.scale.setScalar(flash ? 1.35 : 0.85);
       md.blueBeacon.scale.setScalar(!flash ? 1.35 : 0.85);
 
-      // Update Gold Loot Bags for Runners
       md.coins.forEach((c) => {
         if (!c.active) {
           c.respawn -= dt;
@@ -2736,7 +3629,6 @@
         });
       });
 
-      // Siren Catch Check
       const catchDist = cop.dashTimer > 0 ? 2.35 : 1.6;
       gameWorld.players.forEach((p, idx) => {
         if (idx === md.copIdx || !p.alive) return;
@@ -2765,7 +3657,6 @@
       md.crownMesh.rotation.y += dt * 3;
 
       if (md.crownHolderIdx < 0) {
-        // Crown is free on the ground/summit
         md.crownMesh.position.set(md.crownX, md.crownY + Math.sin(timeSec * 4) * 0.15, md.crownZ);
         for (const p of gameWorld.players) {
           if (Math.hypot(p.x - md.crownX, p.z - md.crownZ) < 1.4 && Math.abs(p.y - (md.crownY - 1.2)) < 2.2) {
@@ -2789,7 +3680,6 @@
           return;
         }
 
-        // Dash bump steals the crown!
         if (md.stealCooldown <= 0) {
           for (const other of gameWorld.players) {
             if (other.slotIdx === king.slotIdx) continue;
@@ -2798,9 +3688,15 @@
               md.crownHolderIdx = other.slotIdx;
               md.stealCooldown = 1.1;
               king.stunTimer = 0.45;
+              const kx = king.x - other.x;
+              const kz = king.z - other.z;
+              const kl = Math.hypot(kx, kz) || 1;
+              king.x += (kx / kl) * 2.4;
+              king.z += (kz / kl) * 2.4;
+              king.vy = 6.5;
               sfx.tag();
               spawnBurst(other.x, other.y + 1.5, other.z, 0xfbbf24, 14);
-              showToast(`👑 ${other.shortName} stole the Crown!`);
+              showToast(`👑 ${other.shortName} knocked back ${king.shortName} & stole the Crown!`);
               break;
             }
           }
@@ -2814,6 +3710,288 @@
       p.rigObj.root.visible = false;
       const deadCount = gameWorld.players.filter(pl => !pl.alive).length;
       p.elimOrder = deadCount;
+    }
+
+    /* =========================================================================
+       9. MASTER GAME SIMULATION LOOP & CLIENT SNAPSHOT SYNC
+       ========================================================================= */
+    function updateGameSimulation(dt, timeSec) {
+      updateParticles(dt);
+
+      // Remote clients render interpolated snapshots received from the Host
+      if (serverNet.mode === 'client') {
+        gameWorld.players.forEach((p) => {
+          if (!p.alive) return;
+          const speed = Math.hypot(p.vx || 0, p.vz || 0);
+          animateCharacterRig(p, dt, timeSec, speed);
+        });
+        return;
+      }
+
+      if (gameWorld.phase === 'intro') {
+        gameWorld.phaseTimer -= dt;
+        const countNum = Math.max(1, Math.ceil(gameWorld.phaseTimer));
+        const numEl = document.getElementById('introCountdownNum');
+        if (numEl.textContent !== String(countNum)) {
+          numEl.textContent = String(countNum);
+          sfx.countdown(false);
+        }
+        if (gameWorld.phaseTimer <= 0) {
+          document.getElementById('introOverlay').classList.add('hidden');
+          gameWorld.phase = 'active';
+          gameWorld.phaseTimer = gameWorld.currentMinigame.duration;
+          sfx.countdown(true);
+        }
+        return;
+      }
+
+      if (gameWorld.phase !== 'active') return;
+
+      gameWorld.phaseTimer -= dt;
+      document.getElementById('hudTimerValue').textContent = `${Math.max(0, gameWorld.phaseTimer).toFixed(1)}s`;
+
+      // Update bounce pad cooldowns
+      for (const bp of gameWorld.bouncePads) {
+        if (bp.cooldown > 0) bp.cooldown = Math.max(0, bp.cooldown - dt);
+      }
+
+      // Step physics & controls for every active contestant
+      gameWorld.players.forEach((p, idx) => {
+        if (!p.alive) return;
+        stepSinglePlayerPhysics(p, idx, dt, timeSec);
+      });
+
+      const mgId = gameWorld.currentMinigame.id;
+      if (mgId === 'hide_and_seek') updateHideAndSeek(dt);
+      else if (mgId === 'floor_is_lava') updateFloorIsLava(dt);
+      else if (mgId === 'natural_disasters') updateNaturalDisasters(dt, timeSec);
+      else if (mgId === 'hot_potato') updateHotPotato(dt);
+      else if (mgId === 'police_chase') updatePoliceChase(dt, timeSec);
+      else if (mgId === 'king_of_summit') updateKingOfSummit(dt, timeSec);
+
+      updateGameHud();
+
+      if (gameWorld.phaseTimer <= 0 && gameWorld.phase === 'active') {
+        finishMinigameRound();
+      }
+    }
+
+    function stepSinglePlayerPhysics(p, idx, dt, timeSec) {
+      const mgId = gameWorld.currentMinigame.id;
+      const md = gameWorld.mgData || {};
+
+      if (p.dashCooldown > 0) p.dashCooldown = Math.max(0, p.dashCooldown - dt);
+      if (p.dashTimer > 0) p.dashTimer = Math.max(0, p.dashTimer - dt);
+      if (p.stunTimer > 0) p.stunTimer = Math.max(0, p.stunTimer - dt);
+
+      // Seeker waits at center while Hiders take cover during the 8s Hide phase
+      if (mgId === 'hide_and_seek' && p.isSeeker && md.subPhase === 'hide') {
+        p.vx = 0;
+        p.vz = 0;
+        p.rigObj.root.rotation.y += dt * 2.5;
+        return;
+      }
+
+      let ctrl = { vx: 0, vz: 0, jump: false, action: false };
+      if (p.stunTimer <= 0) {
+        if (p.isBot) {
+          ctrl = computeBotDecision(p, idx, dt);
+        } else if (p.slotType === 'remote') {
+          ctrl = serverNet.remoteInputs.get(p.slotIndex) || ctrl;
+        } else {
+          ctrl = getHumanMoveInput(p.slotType);
+        }
+      }
+
+      if (ctrl.action && p.dashCooldown <= 0 && p.stunTimer <= 0) {
+        p.dashTimer = 0.25;
+        p.dashCooldown = 1.4;
+        if (!p.isBot && p.slotType !== 'remote') sfx.dash();
+        spawnBurst(p.x, p.y + 0.6, p.z, 0x38bdf8, 8);
+      }
+
+      let baseSpeed = 8.4;
+      if (p.isBot) {
+        baseSpeed *= AI_DIFFICULTIES[appState.aiDifficulty].speedMult;
+      }
+      if (mgId === 'hot_potato' && md.holderIdx === idx) baseSpeed *= 1.15;
+      if (mgId === 'hide_and_seek' && p.isSeeker) baseSpeed *= 1.08;
+      if (mgId === 'police_chase' && p.isCop) baseSpeed *= 1.07;
+      if (p.dashTimer > 0) baseSpeed *= 1.9;
+
+      p.vx = ctrl.vx * baseSpeed;
+      p.vz = ctrl.vz * baseSpeed;
+
+      if (ctrl.jump && p.onGround && p.stunTimer <= 0) {
+        p.vy = 11.8;
+        p.onGround = false;
+        if (!p.isBot && p.slotType !== 'remote') sfx.jump();
+      }
+
+      p.vy -= 28.0 * dt;
+      const prevY = p.y;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
+      p.onGround = false;
+
+      // Platform top landing & solid side push-out
+      for (const plat of gameWorld.platforms) {
+        const halfW = plat.w * 0.5 + p.radius * 0.55;
+        const halfD = plat.d * 0.5 + p.radius * 0.55;
+        const topY = plat.y + plat.h * 0.5;
+        const botY = plat.y - plat.h * 0.5;
+
+        const insideXZ = Math.abs(p.x - plat.x) <= halfW && Math.abs(p.z - plat.z) <= halfD;
+        if (insideXZ && p.vy <= 0 && prevY >= topY - 0.3 && p.y <= topY + 0.08) {
+          p.y = topY;
+          p.vy = 0;
+          p.onGround = true;
+        } else if (plat.solidSide && p.y + 1.55 > botY + 0.12 && p.y < topY - 0.16) {
+          const ox = (plat.w * 0.5 + p.radius) - Math.abs(p.x - plat.x);
+          const oz = (plat.d * 0.5 + p.radius) - Math.abs(p.z - plat.z);
+          if (ox > 0 && oz > 0) {
+            if (ox < oz) p.x += p.x >= plat.x ? ox : -ox;
+            else p.z += p.z >= plat.z ? oz : -oz;
+          }
+        }
+      }
+
+      // Bounce Pads
+      for (const bp of gameWorld.bouncePads) {
+        if (bp.cooldown <= 0 && Math.hypot(p.x - bp.x, p.z - bp.z) <= bp.r && Math.abs(p.y - bp.y) < 1.1) {
+          bp.cooldown = 0.35;
+          p.vy = bp.vy;
+          p.onGround = false;
+          if (!p.isBot && p.slotType !== 'remote') sfx.jump();
+          spawnBurst(bp.x, bp.y + 0.3, bp.z, 0xfbbf24, 10);
+        }
+      }
+
+      // Keep inside circular arena rim
+      const distCenter = Math.hypot(p.x, p.z);
+      const maxR = gameWorld.arenaRadius - p.radius;
+      if (distCenter > maxR && distCenter > 0.001) {
+        p.x = (p.x / distCenter) * maxR;
+        p.z = (p.z / distCenter) * maxR;
+      }
+
+      p.rigObj.root.position.set(p.x, p.y, p.z);
+      const horizSpeed = Math.hypot(p.vx, p.vz);
+      animateCharacterRig(p, dt, timeSec, horizSpeed);
+    }
+
+    function animateCharacterRig(p, dt, timeSec, horizSpeed) {
+      const rig = p.rigObj;
+      if (horizSpeed > 0.35) {
+        const targetYaw = Math.atan2(p.vx, p.vz);
+        let diff = targetYaw - rig.root.rotation.y;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        rig.root.rotation.y += diff * Math.min(1, dt * 14);
+
+        p.walkCycle += dt * horizSpeed * 1.5;
+        const swing = Math.sin(p.walkCycle) * 0.65;
+        rig.parts.legL.rotation.x = swing;
+        rig.parts.legR.rotation.x = -swing;
+        rig.parts.armL.rotation.x = -swing * 0.8;
+        rig.parts.armR.rotation.x = swing * 0.8;
+        rig.parts.bodyPivot.position.y = Math.abs(Math.cos(p.walkCycle)) * 0.07;
+      } else {
+        rig.parts.legL.rotation.x *= 0.85;
+        rig.parts.legR.rotation.x *= 0.85;
+        rig.parts.armL.rotation.x *= 0.85;
+        rig.parts.armR.rotation.x *= 0.85;
+        rig.parts.bodyPivot.position.y = Math.sin(timeSec * 3.2) * 0.03;
+      }
+    }
+
+    function applyClientWorldSnapshot(msg) {
+      if (appState.view !== 'game') return;
+      if (gameWorld.phase === 'intro' && msg.phase === 'active') {
+        document.getElementById('introOverlay').classList.add('hidden');
+      }
+      gameWorld.phase = msg.phase;
+      gameWorld.phaseTimer = msg.phaseTimer;
+      document.getElementById('hudTimerValue').textContent = `${Math.max(0, msg.phaseTimer).toFixed(1)}s`;
+      if (msg.objective) {
+        document.getElementById('hudObjectiveText').textContent = msg.objective;
+      }
+
+      (msg.players || []).forEach((snap) => {
+        const p = gameWorld.players[snap.slotIdx];
+        if (!p) return;
+        p.x += (snap.x - p.x) * 0.55;
+        p.y += (snap.y - p.y) * 0.55;
+        p.z += (snap.z - p.z) * 0.55;
+        p.vx = snap.vx;
+        p.vz = snap.vz;
+        p.alive = snap.alive;
+        p.roundPoints = snap.roundPoints;
+        p.slotRef.score = snap.score;
+        p.rigObj.root.visible = snap.alive;
+        p.rigObj.root.position.set(p.x, p.y, p.z);
+        p.rigObj.root.rotation.y = snap.yaw;
+      });
+
+      const md = gameWorld.mgData || {};
+      const hz = msg.hazards || {};
+      if (md.lavaMesh) md.lavaMesh.position.y = hz.lavaY - 0.3;
+      if (md.floodMesh) md.floodMesh.position.y = hz.floodY;
+      if (md.tornado) {
+        md.tornado.visible = hz.tornadoVis;
+        md.tornado.position.set(hz.tornadoX, 5.5, hz.tornadoZ);
+      }
+      if (md.potatoMesh && hz.holderIdx >= 0 && gameWorld.players[hz.holderIdx]) {
+        const h = gameWorld.players[hz.holderIdx];
+        md.potatoMesh.position.set(h.x, h.y + 2.55, h.z);
+      }
+      if (md.crownMesh) {
+        if (hz.crownHolderIdx >= 0 && gameWorld.players[hz.crownHolderIdx]) {
+          const k = gameWorld.players[hz.crownHolderIdx];
+          md.crownMesh.position.set(k.x, k.y + 2.45, k.z);
+        } else {
+          md.crownMesh.position.set(hz.crownX, hz.crownY, hz.crownZ);
+        }
+      }
+      updateGameHud();
+    }
+
+    function applyClientRoundResults(msg) {
+      gameWorld.phase = 'results';
+      sfx.fanfare();
+      document.getElementById('resultsTag').textContent = msg.tag || 'ROUND COMPLETE';
+      document.getElementById('resultsTitle').textContent = msg.title || 'Minigame Standings';
+      const list = document.getElementById('resultsList');
+      list.innerHTML = '';
+      const medals = ['🥇', '🥈', '🥉', '4️⃣'];
+
+      (msg.rows || []).forEach((r, idx) => {
+        const row = document.createElement('div');
+        row.className = `p-3 rounded-2xl border flex items-center justify-between ${
+          idx === 0 ? 'bg-amber-50 border-amber-400' : 'bg-white border-slate-300'
+        }`;
+        row.innerHTML = `
+          <div class="flex items-center gap-3">
+            <span class="text-xl w-7 text-center">${medals[idx] || idx + 1}</span>
+            <div class="w-9 h-9 rounded-xl flex items-center justify-center text-white font-display font-bold text-sm" style="background:${r.badgeColor};">
+              P${r.slotIdx + 1}
+            </div>
+            <div>
+              <div class="font-display font-bold text-sm text-slate-900">${r.name}</div>
+              <div class="text-[11px] font-extrabold text-emerald-700">+${r.gained} Crowns earned</div>
+            </div>
+          </div>
+          <div class="font-display text-xl font-bold text-amber-600">
+            👑 ${r.totalScore}
+          </div>
+        `;
+        list.appendChild(row);
+      });
+
+      document.getElementById('nextCupRoundBtn').classList.add('hidden');
+      document.getElementById('replaySingleBtn').classList.add('hidden');
+      document.getElementById('resultsOverlay').classList.remove('hidden');
     }
 
     /* =========================================================================
@@ -2839,13 +4017,15 @@
       });
 
       const isFinalCup = appState.isCupMode && (appState.cupIndex + 1 >= appState.cupOrder.length);
-      document.getElementById('resultsTag').textContent = appState.isCupMode
+      const resTag = appState.isCupMode
         ? (isFinalCup ? '🏆 GRAND PARTY CUP FINALE 🏆' : `CUP ROUND ${appState.cupIndex + 1} OF ${appState.cupOrder.length}`)
         : `${gameWorld.currentMinigame.name.toUpperCase()} RESULTS`;
-
-      document.getElementById('resultsTitle').textContent = isFinalCup
+      const resTitle = isFinalCup
         ? 'Highland Party Champions!'
         : `${ranked[0].shortName} Wins the Round!`;
+
+      document.getElementById('resultsTag').textContent = resTag;
+      document.getElementById('resultsTitle').textContent = resTitle;
 
       const list = document.getElementById('resultsList');
       list.innerHTML = '';
@@ -2854,6 +4034,21 @@
         ? [...gameWorld.players].sort((a, b) => b.slotRef.score - a.slotRef.score)
         : ranked;
       const medals = ['🥇', '🥈', '🥉', '4️⃣'];
+
+      if (serverNet.mode === 'host') {
+        serverNet.broadcastToClients({
+          type: 'round_results',
+          tag: resTag,
+          title: resTitle,
+          rows: displayOrder.map(p => ({
+            slotIdx: p.slotIdx,
+            name: p.name,
+            badgeColor: p.badgeColor,
+            gained: p.gained,
+            totalScore: p.slotRef.score
+          }))
+        });
+      }
 
       displayOrder.forEach((p, idx) => {
         const row = document.createElement('div');
@@ -2924,8 +4119,14 @@
         return;
       }
 
-      const humans = gameWorld.players.filter(p => !p.isBot && p.alive);
-      const targets = humans.length > 0 ? humans : gameWorld.players.filter(p => p.alive);
+      let targets = [];
+      if (serverNet.mode === 'client' && serverNet.mySlotIdx >= 0) {
+        const myPlayer = gameWorld.players.find(p => p.slotIndex === serverNet.mySlotIdx && p.alive);
+        if (myPlayer) targets = [myPlayer];
+      } else {
+        const humans = gameWorld.players.filter(p => !p.isBot && p.slotType !== 'remote' && p.alive);
+        targets = humans.length > 0 ? humans : gameWorld.players.filter(p => p.alive);
+      }
       if (targets.length === 0) return;
 
       let sumX = 0, sumY = 0, sumZ = 0, maxSpread = 0;
@@ -2998,7 +4199,6 @@
       lastTime = now;
       const timeSec = now / 1000;
 
-      // Drift fluffy clouds across the sunlit sky
       driftingClouds.forEach(c => {
         c.mesh.position.x += c.speed * dt;
         if (c.mesh.position.x > 110) c.mesh.position.x = -110;
@@ -3013,7 +4213,6 @@
       updateSmartCamera(dt, timeSec);
       renderer.render(scene, camera);
 
-      // Clear single-frame inputs
       input.p1JumpJust = false;
       input.p1ActionJust = false;
       input.p2JumpJust = false;
