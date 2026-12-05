@@ -1,3 +1,9 @@
-# 3D-Wireless-Game
+# LocalHost-Test
 
-This is a Test, this is not meant to be a fully fledged project, this is wholly made by AI, and is meant to be a test.
+This is not meant to be a fully fledged project, nor is it made to be permanently active website.
+
+Most of index.html would be mostly made with AI, so do not expect any coding effort made by a human.
+(Ideas may come from another person instead of AI.)
+
+- P.S You may request your own index.html to be added, expect it to take days before it being applied.
+(It also isn't guaranteed, unless you're my friend :) )
